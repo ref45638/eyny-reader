@@ -90,11 +90,15 @@
   }
   @media (prefers-color-scheme: dark){ .vtext{color:#cdbf9d} }
   .vtext.small{font-size:13.5px;color:var(--muted);letter-spacing:.34em;height:168px}
-  @media (max-width:640px){ .hero-side{display:none} }
+  @media (max-width:640px){
+    .hero-side{display:none}
+    header.top{padding-top:24px;gap:14px}
+    .seal{width:44px;height:44px;font-size:25px}
+  }
 
   /* ---------- continue reading ---------- */
   .continue{
-    margin-top:26px;background:var(--ink);color:#efe9d4;border-radius:var(--radius);
+    margin-top:18px;background:var(--ink);color:#efe9d4;border-radius:var(--radius);
     padding:20px 22px;display:flex;gap:20px;align-items:center;box-shadow:var(--shadow);
     position:relative;overflow:hidden;
   }
@@ -104,10 +108,18 @@
   }
   .continue .meta{flex:1;min-width:0}
   .continue .kicker{font-size:12.5px;letter-spacing:.28em;color:#cdbf9d;margin-bottom:6px}
-  .continue h2{font-family:var(--serif);margin:0 0 6px;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .continue .sub{color:#b9c6bb;font-size:13.5px}
-  .progress-track{height:5px;background:rgba(239,233,212,.22);border-radius:99px;margin-top:12px;overflow:hidden}
+  .continue h2{font-family:var(--serif);margin:0 0 4px;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .continue .sub{color:#b9c6bb;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .continue .btn{position:relative;z-index:1;flex:0 0 auto}
+  .continue :focus-visible{outline-color:var(--gold)}
+  .progress-row{display:flex;align-items:center;gap:10px;margin-top:12px}
+  .progress-row .pct{font-size:12.5px;color:#cdbf9d;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .progress-track{flex:1;height:5px;background:rgba(239,233,212,.22);border-radius:99px;overflow:hidden}
   .progress-fill{height:100%;background:var(--gold);border-radius:99px;transition:width .4s ease}
+  @media (max-width:520px){
+    .continue{flex-direction:column;align-items:stretch;gap:14px;padding:18px 20px}
+    .continue .btn{width:100%}
+  }
   .btn{
     border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:700;
     background:var(--seal);color:#fdf3ec;min-height:44px;
@@ -117,40 +129,53 @@
   .btn.ghost{background:transparent;color:var(--ink-2);border:1.5px solid var(--line);box-shadow:none}
   @media (prefers-color-scheme: dark){ .btn.ghost{color:#d8e2d4} }
   .btn.ghost:hover{border-color:var(--gold)}
-  .btn.small{padding:8px 14px;font-size:13.5px;min-height:38px}
+  .btn.small{padding:8px 14px;font-size:13.5px;min-height:44px}
   a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
   .btn:disabled{opacity:.55;cursor:wait}
 
   /* ---------- clipboard import (landing action) ----------
-     Always visible at the top of the home view, but compact on
-     a normal visit. After the bookmarklet copies the extracted
+     Always visible at the top of the home view, but a quiet
+     one-line card on a normal visit, so it does not compete
+     with 繼續閱讀. After the bookmarklet copies the extracted
      posts and jumps back here (#import-paste), it grows into
      the full-size call to action (.arrived), because it is the
      one button the user must press. */
   .clip-import{
-    margin-top:20px;background:var(--ink);color:#efe9d4;border-radius:var(--radius);
-    padding:12px 14px 12px 20px;display:flex;gap:14px;align-items:center;box-shadow:var(--shadow);
-    position:relative;overflow:hidden;scroll-margin-top:16px;
+    margin-top:22px;background:var(--card);color:var(--text);border:1px solid var(--line);
+    border-radius:var(--radius);padding:10px 12px 10px 18px;display:flex;gap:12px;align-items:center;
+    position:relative;scroll-margin-top:16px;
   }
-  .clip-import::after{
-    content:"";position:absolute;inset:6px;border:1px solid rgba(185,143,69,.45);
-    border-radius:9px;pointer-events:none;
-  }
-  .clip-import .meta{flex:1;min-width:0;position:relative;z-index:1}
-  .clip-import h2{font-family:var(--serif);margin:0;font-size:16px}
+  .clip-import .meta{flex:1;min-width:0}
+  .clip-import h2{font-family:var(--serif);margin:0;font-size:15.5px;color:var(--ink)}
+  @media (prefers-color-scheme: dark){ .clip-import h2{color:#efe9d4} }
   .clip-import p{display:none;margin:6px 0 0;color:#b9c6bb;font-size:13.5px;line-height:1.7}
-  .clip-import .btn{position:relative;z-index:1;flex:0 0 auto}
-  .clip-import .status{position:relative;z-index:1}
-  .clip-import .status.err{color:#ffb59d}
-  .clip-import .status.ok{color:#a8d8b9}
+  .clip-import .btn{
+    flex:0 0 auto;background:transparent;color:var(--seal);border:1.5px solid currentColor;
+    box-shadow:none;padding:8px 16px;font-size:14.5px;
+  }
+  .clip-import .btn:hover{background:rgba(179,64,42,.08)}
+  @media (prefers-color-scheme: dark){ .clip-import .btn{color:#f0a48f} }
+  .clip-import .status{margin-top:6px}
   .clip-import.arrived{
+    background:var(--ink);color:#efe9d4;border-color:transparent;overflow:hidden;
     margin-top:24px;padding:20px 22px;gap:18px;
     box-shadow:0 0 0 3px var(--gold),var(--shadow);
   }
-  .clip-import.arrived::after{inset:8px}
-  .clip-import.arrived h2{font-size:20px}
+  .clip-import.arrived::after{
+    content:"";position:absolute;inset:8px;border:1px solid rgba(185,143,69,.45);
+    border-radius:9px;pointer-events:none;
+  }
+  .clip-import.arrived .meta,.clip-import.arrived .btn{position:relative;z-index:1}
+  .clip-import.arrived h2{font-size:20px;color:#efe9d4}
   .clip-import.arrived p{display:block}
-  .clip-import.arrived .btn{font-size:17px;padding:16px 26px;min-height:56px;border-radius:12px}
+  .clip-import.arrived .btn{
+    background:var(--seal);color:#fdf3ec;border:0;box-shadow:0 6px 16px rgba(179,64,42,.32);
+    font-size:17px;padding:16px 26px;min-height:56px;border-radius:12px;
+  }
+  .clip-import.arrived .btn:hover{background:var(--seal-dark)}
+  .clip-import.arrived .status.err{color:#ffb59d}
+  .clip-import.arrived .status.ok{color:#a8d8b9}
+  .clip-import.arrived :focus-visible{outline-color:var(--gold)}
   @media (max-width:640px){
     .clip-import.arrived{flex-direction:column;align-items:stretch;padding:18px}
     .clip-import.arrived .btn{width:100%}
@@ -158,7 +183,7 @@
 
   /* ---------- panels ---------- */
   section.panel{
-    margin-top:26px;background:var(--card);border:1px solid var(--line);
+    margin-top:30px;background:var(--card);border:1px solid var(--line);
     border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;
   }
   .panel h2{font-family:var(--serif);font-size:21px;margin:0 0 4px;color:var(--ink)}
@@ -167,7 +192,19 @@
   .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
   .tab{
     border:1.5px solid var(--line);background:transparent;color:var(--muted);
-    padding:10px 16px;border-radius:99px;font-size:14.5px;font-weight:700;min-height:42px;
+    padding:10px 16px;border-radius:99px;font-size:14.5px;font-weight:700;min-height:44px;
+    white-space:nowrap;
+  }
+  /* Phones: one scrollable row of tabs instead of wrapping into
+     ragged lines (stays tidy when more import methods are added). */
+  @media (max-width:640px){
+    section.panel{padding:18px}
+    .tabs{
+      flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+      margin:0 -18px 16px;padding:4px 18px;
+    }
+    .tabs::-webkit-scrollbar{display:none}
+    .tab{flex:0 0 auto;padding:10px 14px}
   }
   .tab[aria-selected="true"]{background:var(--ink);color:#efe9d4;border-color:var(--ink)}
   .tab .rec{color:var(--gold);font-size:12px;margin-left:5px}
@@ -197,9 +234,21 @@
   .status.show{display:block}
   .status.err{color:var(--seal)}
   .status.ok{color:#2e7d4f}
-  @media (prefers-color-scheme: dark){ .status.ok{color:#7fc79b} }
-  details.help{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
-  details.help summary{font-weight:700;font-size:14.5px;cursor:pointer;padding:8px 0;min-height:38px}
+  @media (prefers-color-scheme: dark){ .status.ok{color:#7fc79b} .status.err{color:#f0a48f} }
+  details.help{margin-top:6px;border-top:1px solid var(--line)}
+  details.help:first-of-type{margin-top:16px}
+  details.help summary{
+    font-weight:700;font-size:14.5px;cursor:pointer;padding:10px 0;min-height:44px;
+    list-style:none;display:flex;align-items:center;gap:10px;
+  }
+  details.help summary::-webkit-details-marker{display:none}
+  details.help summary::after{
+    content:"";flex:0 0 auto;margin-left:auto;width:8px;height:8px;
+    border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);
+    transform:rotate(45deg) translateY(-3px);transition:transform .2s ease;
+  }
+  details.help[open] summary::after{transform:rotate(225deg) translate(-2px,-1px)}
+  details.help[open]{padding-bottom:8px}
   details.help p{font-size:14px;line-height:1.85;color:var(--muted);margin:6px 0}
   details.help a{color:var(--seal)}
   .warnbox{
@@ -226,7 +275,7 @@
   }
 
   /* ---------- bookshelf ---------- */
-  .shelf-head{display:flex;align-items:baseline;gap:14px;margin:34px 0 6px;flex-wrap:wrap}
+  .shelf-head{display:flex;align-items:baseline;gap:14px;margin:30px 0 6px;flex-wrap:wrap}
   .shelf-head h2{font-family:var(--serif);font-size:23px;margin:0;color:var(--ink)}
   @media (prefers-color-scheme: dark){ .shelf-head h2{color:#efe9d4} }
   .shelf-head .count{color:var(--muted);font-size:13.5px}
@@ -245,7 +294,7 @@
     box-shadow:inset 5px 0 8px rgba(0,0,0,.35), inset -2px 0 3px rgba(255,255,255,.14), 0 8px 18px rgba(23,48,44,.25);
     transition:transform .18s ease;
   }
-  .spine:hover{transform:translateY(-6px)}
+  .spine:hover,.spine:focus-visible{transform:translateY(-6px)}
   .spine .stitch{
     position:absolute;right:7px;top:10px;bottom:10px;width:0;
     border-right:2px dashed rgba(243,236,217,.55);
@@ -265,13 +314,15 @@
   .book .bmeta{font-size:12px;color:var(--muted);text-align:center;line-height:1.5;width:100%}
   .book .bmeta .t{display:block;color:var(--text);font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .book .del{
-    background:none;border:0;color:var(--muted);font-size:12.5px;padding:8px 12px;min-height:36px;
+    background:none;border:0;color:var(--muted);font-size:12.5px;padding:8px 14px;min-height:44px;
+    margin-top:-6px;border-radius:8px;
   }
   .book .del:hover{color:var(--seal)}
   .empty{
-    padding:34px 10px 40px;text-align:center;color:var(--muted);font-size:15px;line-height:1.9;width:100%;
+    padding:26px 10px 32px;text-align:center;color:var(--muted);font-size:14.5px;line-height:1.9;width:100%;
   }
   .empty .big{font-family:var(--serif);font-size:19px;color:var(--ink-2)}
+  .shelf:has(.empty) + .shelf-tools #exportBtn{display:none} /* nothing to back up yet */
   @media (prefers-color-scheme: dark){ .empty .big{color:#cdbf9d} }
   .shelf-tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
   footer.note{margin-top:40px;color:var(--muted);font-size:13px;line-height:1.8;text-align:center}
@@ -293,6 +344,10 @@
   .modal h3{font-family:var(--serif);margin:0 0 10px;font-size:19px}
   .modal p{color:var(--muted);line-height:1.75;font-size:14.5px;margin:0 0 18px}
   .modal .row{justify-content:flex-end}
+  @media (prefers-reduced-motion: reduce){
+    *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}
+    .spine:hover,.spine:focus-visible{transform:none}
+  }
 </style>
 </head>
 <body>
@@ -301,7 +356,7 @@
     <div class="seal" aria-hidden="true">閱</div>
     <div>
       <h1>EYNY 小說閱讀器</h1>
-      <p>把伊莉論壇的小說抽成只剩正文的乾淨頁面——沒有留言、沒有側邊欄、沒有廣告。像小說 App 一樣滑動或翻頁閱讀，字體大小、行距、背景都能自己調。</p>
+      <p>把伊莉論壇的小說整理成只剩正文的乾淨頁面，像 App 一樣閱讀。</p>
     </div>
     <div class="hero-side" aria-hidden="true">
       <div class="vtext small">滑動翻頁任選</div>
@@ -319,6 +374,19 @@
   </section>
 
   <div id="continueBox"></div>
+
+  <div class="shelf-head">
+    <h2>我的書架</h2>
+    <span class="count" id="shelfCount"></span>
+    <span class="spacer"></span>
+  </div>
+  <div class="shelf" id="shelf"></div>
+  <div class="shelf-tools">
+    <button class="btn ghost small" id="exportBtn" type="button">匯出備份</button>
+    <button class="btn ghost small" id="importBtn" type="button">匯入備份</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden />
+    <button class="btn ghost small" id="demoBtn" type="button">載入示範短篇試讀</button>
+  </div>
 
   <section class="panel" aria-labelledby="importTitle">
     <h2 id="importTitle">匯入小說</h2>
@@ -455,63 +523,64 @@
     </details>
   </section>
 
-  <div class="shelf-head">
-    <h2>我的書架</h2>
-    <span class="count" id="shelfCount"></span>
-    <span class="spacer"></span>
-  </div>
-  <div class="shelf" id="shelf"></div>
-  <div class="shelf-tools">
-    <button class="btn ghost small" id="exportBtn" type="button">匯出備份</button>
-    <button class="btn ghost small" id="importBtn" type="button">匯入備份</button>
-    <input type="file" id="importFile" accept="application/json,.json" hidden />
-    <button class="btn ghost small" id="demoBtn" type="button">載入示範短篇試讀</button>
-  </div>
-
-  <footer class="note">閱讀器只整理你自己能看到的內容，書籍與進度都留在你的瀏覽器裡。</footer>
+  <footer class="note">書和閱讀進度只存在這個瀏覽器裡，不會上傳。</footer>
 </div>
 
 <!-- ================= reader ================= -->
 <style>
   #readerView{
     position:fixed;inset:0;z-index:100;display:none;
-    --r-bg:#f6efdd;--r-text:#2c2620;--r-muted:#8a7d68;--r-bar:rgba(246,239,221,.94);
-    --r-line:#ddd0b4;--r-accent:#b3402a;
+    --r-bg:#f6efdd;--r-text:#2c2620;--r-muted:#736650;--r-bar:rgba(246,239,221,.94);
+    --r-line:#ddd0b4;--r-accent:#b3402a;--r-on-accent:#fff;
     background:var(--r-bg);color:var(--r-text);
   }
   #readerView.open{display:block}
-  #readerView[data-theme="white"]{--r-bg:#fdfdfc;--r-text:#22252a;--r-muted:#8b9096;--r-bar:rgba(253,253,252,.94);--r-line:#e3e5e8}
-  #readerView[data-theme="night"]{--r-bg:#14181d;--r-text:#c9cdd4;--r-muted:#6d7682;--r-bar:rgba(20,24,29,.94);--r-line:#2a3038;--r-accent:#d97b5f}
-  #readerView[data-theme="green"]{--r-bg:#dcead2;--r-text:#26331f;--r-muted:#71816a;--r-bar:rgba(220,234,210,.94);--r-line:#b9cfa9}
+  /* muted text keeps >= 4.5:1 on every background (status bar,
+     TOC numbers, labels); night uses dark text on its light accent */
+  #readerView[data-theme="white"]{--r-bg:#fdfdfc;--r-text:#22252a;--r-muted:#666c73;--r-bar:rgba(253,253,252,.94);--r-line:#e3e5e8}
+  #readerView[data-theme="night"]{--r-bg:#14181d;--r-text:#c9cdd4;--r-muted:#8e97a3;--r-bar:rgba(20,24,29,.94);--r-line:#2a3038;--r-accent:#d97b5f;--r-on-accent:#14181d}
+  #readerView[data-theme="green"]{--r-bg:#dcead2;--r-text:#26331f;--r-muted:#56654f;--r-bar:rgba(220,234,210,.94);--r-line:#b9cfa9}
+  #readerView :focus-visible{outline-color:var(--r-accent)}
+  .r-scroll:focus,.r-pagewrap:focus{outline:none}
   .r-topbar,.r-bottombar{
     position:absolute;left:0;right:0;z-index:20;background:var(--r-bar);
     backdrop-filter:blur(8px);display:flex;align-items:center;gap:6px;
-    padding:8px 12px;transition:transform .25s ease,opacity .25s ease;
+    padding:8px 12px;transition:transform .25s ease,opacity .25s ease,visibility .25s;
   }
   .r-topbar{top:0;z-index:35;border-bottom:1px solid var(--r-line);padding-top:max(8px,env(safe-area-inset-top,0px))}
   .r-bottombar{
-    bottom:0;border-top:1px solid var(--r-line);justify-content:space-between;
+    bottom:0;border-top:1px solid var(--r-line);justify-content:space-between;gap:12px;
     padding-bottom:max(8px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
-    font-size:13px;color:var(--r-muted);
+    font-size:13px;color:var(--r-muted);min-height:40px;
   }
-  #readerView.bars-hidden .r-topbar{transform:translateY(-110%);opacity:0;pointer-events:none}
-  #readerView.bars-hidden .r-bottombar{transform:translateY(110%);opacity:0;pointer-events:none}
+  .r-bottombar span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* whole-book progress as a thin accent line on the bar's top edge */
+  .r-bottombar::before{
+    content:"";position:absolute;left:0;top:-1px;height:2px;width:var(--r-pct,0%);
+    background:var(--r-accent);opacity:.75;transition:width .3s ease;
+  }
+  /* hidden bars leave the tab order too (visibility), not just the view */
+  #readerView.bars-hidden .r-topbar{transform:translateY(-110%);opacity:0;visibility:hidden;pointer-events:none}
+  #readerView.bars-hidden .r-bottombar{transform:translateY(110%);opacity:0;visibility:hidden;pointer-events:none}
   /* Always-available way back to the header: when the bars are
      hidden, a small translucent pill stays at the top edge so
      the toolbar can be summoned with one tap at any time,
-     without guessing where to tap or scrolling back up. */
+     without guessing where to tap or scrolling back up. The pill
+     is drawn small so it covers little text; ::before widens its
+     hit area to a full 44px touch target. */
   .r-summon{
-    position:absolute;left:50%;top:max(6px,env(safe-area-inset-top,0px));
+    position:absolute;left:50%;top:max(8px,env(safe-area-inset-top,0px));
     transform:translate(-50%,-6px);z-index:36;
     background:var(--r-bar);color:var(--r-muted);
     border:1px solid var(--r-line);border-radius:99px;
-    padding:7px 16px;font-size:13px;font-weight:700;min-height:36px;
-    box-shadow:0 4px 14px rgba(0,0,0,.14);backdrop-filter:blur(8px);
+    padding:4px 14px;font-size:12.5px;font-weight:700;min-height:30px;
+    box-shadow:0 3px 12px rgba(0,0,0,.12);backdrop-filter:blur(8px);
     opacity:0;visibility:hidden;pointer-events:none;
     transition:opacity .25s ease,transform .25s ease,visibility .25s;
   }
+  .r-summon::before{content:"";position:absolute;inset:-8px -10px}
   #readerView.bars-hidden .r-summon{
-    opacity:.94;visibility:visible;pointer-events:auto;transform:translate(-50%,0);
+    opacity:.9;visibility:visible;pointer-events:auto;transform:translate(-50%,0);
   }
   #readerView:has(.r-scrim.show) .r-summon{opacity:0;visibility:hidden;pointer-events:none}
   .r-btn.fs{font-size:19px;line-height:1;padding:8px 8px;min-width:44px}
@@ -520,6 +589,11 @@
     min-width:44px;min-height:44px;padding:8px 10px;border-radius:9px;
   }
   .r-btn:hover{background:rgba(128,128,128,.14)}
+  .r-btn[aria-expanded="true"]{background:rgba(128,128,128,.16)}
+  @media (max-width:480px){
+    .r-topbar{gap:2px;padding-left:6px;padding-right:6px}
+    .r-btn{padding:8px 8px}
+  }
   .r-title{flex:1;min-width:0;text-align:center}
   .r-title .bt{font-family:var(--serif);font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .r-title .ct{font-size:12px;color:var(--r-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -561,67 +635,89 @@
   /* drawer & sheet */
   .r-scrim{position:absolute;inset:0;background:rgba(10,16,15,.45);z-index:30;display:none}
   .r-scrim.show{display:block}
+  /* settings: a light scrim, so font/size/theme changes stay visible behind the sheet */
+  #readerView:has(.r-sheet.show) .r-scrim{background:rgba(10,16,15,.14)}
+  /* closed panels are visibility:hidden (after the slide-out), so
+     their buttons are not reachable with Tab while off screen */
   .r-drawer{
     position:absolute;top:0;bottom:0;right:0;width:min(84vw,340px);z-index:40;
     background:var(--r-bg);color:var(--r-text);box-shadow:-12px 0 32px rgba(0,0,0,.25);
-    transform:translateX(105%);transition:transform .28s ease;display:flex;flex-direction:column;
+    transform:translateX(105%);visibility:hidden;
+    transition:transform .28s ease,visibility 0s linear .28s;display:flex;flex-direction:column;
   }
-  .r-drawer.show{transform:none}
+  .r-drawer.show{transform:none;visibility:visible;transition:transform .28s ease,visibility 0s}
   .r-drawer header{
-    padding:18px 20px 12px;border-bottom:1px solid var(--r-line);
+    padding:max(14px,env(safe-area-inset-top,0px)) 10px 10px 20px;border-bottom:1px solid var(--r-line);
     display:flex;align-items:center;gap:10px;
   }
-  .r-drawer header h3{font-family:var(--serif);margin:0;font-size:18px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r-drawer header .hd{flex:1;min-width:0}
+  .r-drawer header .kicker{font-size:12px;letter-spacing:.2em;color:var(--r-muted);margin-bottom:2px}
+  .r-drawer header h3{font-family:var(--serif);margin:0;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .r-toc{overflow-y:auto;padding:8px 10px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .r-toc button{
     display:flex;width:100%;text-align:left;background:none;border:0;color:var(--r-text);
-    padding:13px 12px;border-radius:9px;font-size:15px;min-height:48px;align-items:center;gap:10px;
-    font-family:var(--serif);
+    padding:12px 12px;border-radius:9px;font-size:15px;min-height:48px;align-items:center;gap:12px;
+    font-family:var(--serif);line-height:1.5;
   }
   .r-toc button:hover{background:rgba(128,128,128,.12)}
-  .r-toc button.current{color:var(--r-accent);font-weight:700}
-  .r-toc .n{color:var(--r-muted);font-size:12.5px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .r-toc button.current{color:var(--r-accent);font-weight:700;background:rgba(128,128,128,.1)}
+  .r-toc .n{color:var(--r-muted);font-size:12.5px;font-variant-numeric:tabular-nums;flex:0 0 1.8em;text-align:right}
   .r-sheet{
-    position:absolute;left:0;right:0;bottom:0;z-index:40;background:var(--r-bg);color:var(--r-text);
-    border-top:1px solid var(--r-line);border-radius:18px 18px 0 0;
+    position:absolute;left:0;right:0;bottom:0;margin:0 auto;max-width:560px;z-index:40;
+    background:var(--r-bg);color:var(--r-text);
+    border:1px solid var(--r-line);border-bottom:0;border-radius:18px 18px 0 0;
     box-shadow:0 -12px 32px rgba(0,0,0,.22);
-    transform:translateY(105%);transition:transform .28s ease;
-    padding:20px 22px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translateY(105%);visibility:hidden;
+    transition:transform .28s ease,visibility 0s linear .28s;
+    padding:8px 20px calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     max-height:82dvh;overflow-y:auto;
   }
-  .r-sheet.show{transform:none}
-  .r-sheet h3{font-family:var(--serif);margin:0 0 16px;font-size:18px}
-  .set-row{display:flex;align-items:center;gap:14px;margin:16px 0}
-  .set-row .lab{flex:0 0 74px;font-size:14px;font-weight:700;color:var(--r-muted)}
+  .r-sheet.show{transform:none;visibility:visible;transition:transform .28s ease,visibility 0s}
+  /* grab handle: a visual cue that this is a pull-up sheet */
+  .r-sheet::before{
+    content:"";display:block;width:38px;height:4px;border-radius:99px;
+    background:var(--r-line);margin:0 auto 4px;
+  }
+  .r-sheet-head{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+  .r-sheet-head h3{font-family:var(--serif);margin:0;font-size:18px;flex:1}
+  .r-sheet-head .r-btn{color:var(--r-accent)}
+  .set-row{display:flex;align-items:center;gap:14px;margin:12px 0}
+  .set-row .lab{flex:0 0 68px;font-size:14px;font-weight:700;color:var(--r-muted)}
   .seg{display:flex;gap:8px;flex-wrap:wrap}
   .seg button{
     border:1.5px solid var(--r-line);background:none;color:var(--r-text);
-    padding:10px 16px;border-radius:99px;font-size:14.5px;font-weight:700;min-height:42px;
+    padding:10px 16px;border-radius:99px;font-size:14.5px;font-weight:700;min-height:44px;
   }
-  .seg button[aria-pressed="true"]{background:var(--r-accent);border-color:var(--r-accent);color:#fff}
+  .seg button[aria-pressed="true"]{background:var(--r-accent);border-color:var(--r-accent);color:var(--r-on-accent)}
   .stepper{display:flex;align-items:center;gap:12px}
   .stepper button{
     width:44px;height:44px;border-radius:50%;border:1.5px solid var(--r-line);
     background:none;color:var(--r-text);font-size:16px;font-weight:700;white-space:nowrap;
   }
   .stepper .val{min-width:64px;text-align:center;font-variant-numeric:tabular-nums;font-size:15px}
-  .swatches{display:flex;gap:12px}
+  /* theme swatches preview the text colour too (the 文 glyph) */
+  .swatches{display:flex;gap:10px;flex-wrap:wrap}
   .swatch{
-    width:48px;height:48px;border-radius:50%;border:2px solid var(--r-line);padding:0;position:relative;
+    display:flex;flex-direction:column;align-items:center;gap:4px;min-width:52px;
+    background:none;border:0;padding:2px 0;color:var(--r-muted);font-size:12px;
   }
-  .swatch[aria-pressed="true"]{border-color:var(--r-accent);box-shadow:0 0 0 3px rgba(179,64,42,.3)}
-  .swatch span{position:absolute;left:50%;top:52px;transform:translateX(-50%);font-size:11.5px;color:var(--r-muted);white-space:nowrap}
-  .set-row.swatches-row{margin-bottom:34px}
+  .swatch i{
+    display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+    border:2px solid var(--r-line);font-style:normal;font-family:var(--serif);font-weight:700;font-size:17px;
+  }
+  .swatch[aria-pressed="true"]{color:var(--r-text);font-weight:700}
+  .swatch[aria-pressed="true"] i{border-color:var(--r-accent);box-shadow:0 0 0 3px rgba(179,64,42,.3)}
+  .r-sheet .hint{color:var(--r-muted);margin:14px 0 0;font-size:13px}
   @media (prefers-reduced-motion: reduce){
     .r-topbar,.r-bottombar,.r-drawer,.r-sheet,.r-summon,.spine,#toast{transition:none}
   }
 </style>
 
-<div id="readerView" data-theme="paper" aria-label="閱讀器">
-  <div class="r-scroll" id="readerScroll">
+<div id="readerView" data-theme="paper" role="dialog" aria-modal="true" aria-label="閱讀器">
+  <div class="r-scroll" id="readerScroll" tabindex="-1">
     <article class="r-content font-serif" id="scrollContent"></article>
   </div>
-  <div class="r-pagewrap" id="readerPageWrap" hidden>
+  <div class="r-pagewrap" id="readerPageWrap" tabindex="-1" hidden>
     <article class="r-content font-serif" id="pageContent"></article>
     <div class="r-tapzone left" id="tapPrev" aria-hidden="true"></div>
     <div class="r-tapzone center" id="tapCenter" aria-hidden="true"></div>
@@ -634,25 +730,31 @@
       <div class="bt" id="rBookTitle"></div>
       <div class="ct" id="rChapterTitle"></div>
     </div>
-    <button class="r-btn" id="rTocBtn" type="button">目錄</button>
-    <button class="r-btn" id="rSetBtn" type="button">設定</button>
+    <button class="r-btn" id="rTocBtn" type="button" aria-controls="rDrawer" aria-expanded="false">目錄</button>
+    <button class="r-btn" id="rSetBtn" type="button" aria-controls="rSheet" aria-expanded="false">設定</button>
     <button class="r-btn fs" id="rFsBtn" type="button" aria-label="全螢幕" title="全螢幕">⛶</button>
   </div>
   <button class="r-summon" id="rSummon" type="button" aria-label="顯示工具列">▾ 工具列</button>
-  <div class="r-bottombar">
+  <div class="r-bottombar" id="rBottomBar">
     <span id="rProgressText"></span>
     <span class="r-pageno" id="rPageText"></span>
   </div>
 
   <div class="r-scrim" id="rScrim"></div>
 
-  <aside class="r-drawer" id="rDrawer" aria-label="章節目錄">
-    <header><h3 id="rDrawerTitle">目錄</h3><button class="r-btn" id="rDrawerClose" type="button">✕</button></header>
-    <nav class="r-toc" id="rToc"></nav>
+  <aside class="r-drawer" id="rDrawer" role="dialog" aria-labelledby="rDrawerTitle">
+    <header>
+      <div class="hd"><div class="kicker">目錄</div><h3 id="rDrawerTitle">目錄</h3></div>
+      <button class="r-btn" id="rDrawerClose" type="button" aria-label="關閉目錄">✕</button>
+    </header>
+    <nav class="r-toc" id="rToc" aria-label="章節"></nav>
   </aside>
 
-  <section class="r-sheet" id="rSheet" aria-label="閱讀設定">
-    <h3>閱讀設定</h3>
+  <section class="r-sheet" id="rSheet" role="dialog" aria-labelledby="rSheetTitle">
+    <div class="r-sheet-head">
+      <h3 id="rSheetTitle">閱讀設定</h3>
+      <button class="r-btn" id="rSheetClose" type="button">完成</button>
+    </div>
     <div class="set-row">
       <span class="lab">閱讀方式</span>
       <div class="seg" id="setMode">
@@ -684,13 +786,13 @@
         <button type="button" data-v="kai" style="font-family:var(--kai)">楷體</button>
       </div>
     </div>
-    <div class="set-row swatches-row">
+    <div class="set-row">
       <span class="lab">背景</span>
       <div class="swatches" id="setTheme">
-        <button type="button" class="swatch" data-v="paper" style="background:#f6efdd" aria-label="宣紙"><span>宣紙</span></button>
-        <button type="button" class="swatch" data-v="white" style="background:#fdfdfc" aria-label="純白"><span>純白</span></button>
-        <button type="button" class="swatch" data-v="green" style="background:#dcead2" aria-label="護眼綠"><span>護眼綠</span></button>
-        <button type="button" class="swatch" data-v="night" style="background:#14181d" aria-label="夜讀"><span>夜讀</span></button>
+        <button type="button" class="swatch" data-v="paper" aria-label="宣紙"><i style="background:#f6efdd;color:#2c2620" aria-hidden="true">文</i><span>宣紙</span></button>
+        <button type="button" class="swatch" data-v="white" aria-label="純白"><i style="background:#fdfdfc;color:#22252a" aria-hidden="true">文</i><span>純白</span></button>
+        <button type="button" class="swatch" data-v="green" aria-label="護眼綠"><i style="background:#dcead2;color:#26331f" aria-hidden="true">文</i><span>護眼綠</span></button>
+        <button type="button" class="swatch" data-v="night" aria-label="夜讀"><i style="background:#14181d;color:#c9cdd4" aria-hidden="true">文</i><span>夜讀</span></button>
       </div>
     </div>
     <div class="set-row">
@@ -707,13 +809,13 @@
         <button type="button" id="fsSetBtn">進入全螢幕</button>
       </div>
     </div>
-    <p class="hint" style="color:var(--r-muted)">工具列隱藏後，畫面上方會留一顆「▾ 工具列」小按鈕，隨時點它就能把工具列叫回來；點內文（翻頁模式點畫面中間）也可以顯示／隱藏。翻頁模式：點畫面右側下一頁、左側上一頁，也可以左右滑動。全螢幕在 Android／電腦瀏覽器可直接使用；iPhone 的 Chrome／Safari 不允許網頁全螢幕，點了會說明替代做法。</p>
+    <p class="hint">點內文可顯示／隱藏工具列。翻頁模式點左右兩側或左右滑動翻頁。</p>
   </section>
 </div>
 
 <div id="toast" role="status"></div>
 <div class="modal-back" id="modalBack">
-  <div class="modal" role="alertdialog" aria-labelledby="modalTitle" aria-describedby="modalBody">
+  <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="modalTitle" aria-describedby="modalBody">
     <h3 id="modalTitle"></h3>
     <p id="modalBody"></p>
     <div class="row">
@@ -795,21 +897,35 @@ clearTimeout(toastTimer);
 toastTimer = setTimeout(function(){ t.classList.remove("show");}, 3400);
 }
 var modalResolve = null;
+var modalReturnFocus = null;
+function focusQuietly(el){
+if (!el) return;
+try { el.focus({ preventScroll: true });} catch(e){ el.focus();}
+}
 function confirmModal(title, body, okText, hideCancel){
 $("modalTitle").textContent = title;
 $("modalBody").textContent = body;
 $("modalOk").textContent = okText || "確定";
 $("modalCancel").style.display = hideCancel ? "none" : "";
+modalReturnFocus = document.activeElement;
 $("modalBack").classList.add("show");
+/* focus the safe choice: 取消 when there is one */
+focusQuietly(hideCancel ? $("modalOk") : $("modalCancel"));
 return new Promise(function(res){ modalResolve = res;});
 }
-$("modalOk").addEventListener("click", function(){
+function closeModal(result){
 $("modalBack").classList.remove("show");
-if (modalResolve) modalResolve(true);
-});
-$("modalCancel").addEventListener("click", function(){
-$("modalBack").classList.remove("show");
-if (modalResolve) modalResolve(false);
+var back = modalReturnFocus; modalReturnFocus = null;
+if (back && back !== document.body && document.contains(back)) focusQuietly(back);
+if (modalResolve) modalResolve(result);
+}
+$("modalOk").addEventListener("click", function(){ closeModal(true);});
+$("modalCancel").addEventListener("click", function(){ closeModal(false);});
+/* Esc dismisses the dialog only (not the reader underneath) */
+$("modalBack").addEventListener("keydown", function(e){
+if (e.key !== "Escape") return;
+e.stopPropagation();
+closeModal($("modalCancel").style.display === "none");
 });
 function fmtDate(ts){
 var d = new Date(ts);
@@ -1381,8 +1497,12 @@ function renderHome(){
         '<div class="meta">' +
           '<div class="kicker">繼續閱讀</div>' +
           '<h2>' + esc(recent.title) + '</h2>' +
-          '<div class="sub">讀到「' + esc(ch ? ch.title : "") + '」・全書 ' + pct + '%</div>' +
-          '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+          '<div class="sub">讀到 ' + esc(ch ? ch.title : "") + '</div>' +
+          '<div class="progress-row">' +
+            '<div class="progress-track" role="progressbar" aria-label="全書進度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '">' +
+              '<div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+            '<span class="pct">' + pct + '%</span>' +
+          '</div>' +
         '</div>' +
         '<button class="btn" type="button" data-open="' + recent.id + '">接著看</button>' +
       '</div>';
@@ -1395,7 +1515,7 @@ function renderHome(){
   if (!books.length){
     shelf.innerHTML =
       '<div class="empty"><span class="big">書架還是空的</span><br>' +
-      '用上面的書籤小工具，從 EYNY 文章頁把小說抓進來，<br>或先載入示範短篇，試試閱讀介面。</div>';
+      '從下方「匯入小說」把 EYNY 的小說抓進來，或先按「載入示範短篇試讀」看看。</div>';
     return;
   }
   shelf.innerHTML = books.map(function(b){
@@ -1995,16 +2115,24 @@ function openReader(bookId){
   $("readerView").classList.add("open");
   $("readerView").classList.remove("bars-hidden");
   document.body.style.overflow = "hidden";
+  /* the shelf behind the reader leaves the tab order while reading */
+  $("homeView").inert = true;
   renderChapter({ restore: true });
+  /* focus the text so arrow / PageDown / space keys read on at once */
+  focusQuietly(settings.mode === "page" ? $("readerPageWrap") : $("readerScroll"));
 }
 function closeReader(){
   saveProgress(true);
   if (isFullscreen()) exitFullscreen();
+  var closedId = currentBook && currentBook.id;
   $("readerView").classList.remove("open");
   document.body.style.overflow = "";
+  $("homeView").inert = false;
   closePanels();
   currentBook = null;
   renderHome();
+  /* back on the shelf, keyboard focus lands on the book just read */
+  if (closedId) focusQuietly(document.querySelector('.spine[data-open="' + closedId + '"]'));
 }
 function chapter(){ return currentBook.chapters[curChapter]; }
 
@@ -2170,8 +2298,13 @@ function updateProgressUI(){
     var pages = paginate(chapter());
     $("rPageText").textContent = "本章 " + (curPage + 1) + " / " + pages.length + " 頁";
   } else {
-    $("rPageText").textContent = chapter().title;
+    /* the chapter title is already in the top bar; show where in it you are */
+    var sc = $("readerScroll");
+    var max = sc.scrollHeight - sc.clientHeight;
+    var cp = max > 0 ? Math.round(Math.min(1, sc.scrollTop / max) * 100) : 100;
+    $("rPageText").textContent = "本章 " + cp + "%";
   }
+  $("rBottomBar").style.setProperty("--r-pct", pct + "%");
 }
 function saveProgress(immediate){
   if (!currentBook) return;
@@ -2337,36 +2470,54 @@ window.addEventListener("resize", function(){
   }, 200);
 });
 
-/* ---- panels ---- */
+/* ---- panels ----
+   Opening a panel moves focus into it and marks its toolbar
+   button expanded; closing returns focus to that button when
+   focus was inside the panel. */
 function closePanels(){
+  var active = document.activeElement;
+  var focusWasInside = active && ($("rDrawer").contains(active) || $("rSheet").contains(active));
+  var opener = $("rDrawer").classList.contains("show") ? $("rTocBtn")
+    : ($("rSheet").classList.contains("show") ? $("rSetBtn") : null);
   $("rDrawer").classList.remove("show");
   $("rSheet").classList.remove("show");
   $("rScrim").classList.remove("show");
+  $("rTocBtn").setAttribute("aria-expanded", "false");
+  $("rSetBtn").setAttribute("aria-expanded", "false");
+  if (focusWasInside && opener && $("readerView").classList.contains("open")) focusQuietly(opener);
 }
 $("rScrim").addEventListener("click", closePanels);
 $("rDrawerClose").addEventListener("click", closePanels);
+$("rSheetClose").addEventListener("click", closePanels);
 $("rTocBtn").addEventListener("click", function(){
   $("rDrawerTitle").textContent = currentBook.title;
   $("rToc").innerHTML = currentBook.chapters.map(function(c, i){
-    return '<button type="button" data-ch="' + i + '"' + (i === curChapter ? ' class="current"' : "") + '>' +
+    return '<button type="button" data-ch="' + i + '"' + (i === curChapter ? ' class="current" aria-current="true"' : "") + '>' +
       '<span class="n">' + (i + 1) + '</span><span>' + esc(c.title) + "</span></button>";
   }).join("");
   $("rSheet").classList.remove("show");
+  $("rSetBtn").setAttribute("aria-expanded", "false");
   $("rDrawer").classList.add("show");
   $("rScrim").classList.add("show");
+  $("rTocBtn").setAttribute("aria-expanded", "true");
   var cur = $("rToc").querySelector(".current");
-  if (cur) cur.scrollIntoView({ block: "center" });
+  if (cur){ cur.scrollIntoView({ block: "center" }); focusQuietly(cur); }
+  else focusQuietly($("rDrawerClose"));
 });
 $("rToc").addEventListener("click", function(e){
   var btn = e.target.closest("[data-ch]");
   if (!btn) return;
   closePanels();
   gotoChapter(Number(btn.getAttribute("data-ch")));
+  focusQuietly(settings.mode === "page" ? $("readerPageWrap") : $("readerScroll"));
 });
 $("rSetBtn").addEventListener("click", function(){
   $("rDrawer").classList.remove("show");
+  $("rTocBtn").setAttribute("aria-expanded", "false");
   $("rSheet").classList.add("show");
   $("rScrim").classList.add("show");
+  $("rSetBtn").setAttribute("aria-expanded", "true");
+  focusQuietly($("rSheetClose"));
 });
 
 /* ---- settings controls ---- */
