@@ -10,6 +10,8 @@
 <link rel="icon" href="data:," />
 <title>EYNY 小說閱讀器</title>
 <meta name="description" content="把 EYNY 論壇小說變成乾淨的閱讀介面：只留正文，滑動或翻頁閱讀，字體與背景可調。" />
+<!-- lets eyny-reader.user.js recognise this page as the reader -->
+<meta name="eyny-reader-app" content="1" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <!-- Loaded without blocking the first paint (system fonts show until
@@ -116,6 +118,7 @@
   @media (prefers-color-scheme: dark){ .btn.ghost{color:#d8e2d4} }
   .btn.ghost:hover{border-color:var(--gold)}
   .btn.small{padding:8px 14px;font-size:13.5px;min-height:38px}
+  a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
   .btn:disabled{opacity:.55;cursor:wait}
 
   /* ---------- clipboard import (landing action) ----------
@@ -319,14 +322,39 @@
 
   <section class="panel" aria-labelledby="importTitle">
     <h2 id="importTitle">匯入小說</h2>
-    <p class="lede">EYNY 會擋其他網站代抓（貼網址會回 403），所以擷取要在你已登入的 EYNY 文章頁裡執行：點一下書籤，整串自動翻頁擷取，跳回閱讀器按一顆按鈕就上書架。</p>
+    <p class="lede">EYNY 會擋其他網站代抓（貼網址會回 403），所以擷取要在你已登入的瀏覽器裡、EYNY 文章頁上執行。最省事的是裝「擷取腳本」：文章頁會多一顆按鈕，點一下整串自動抓完、直接上書架。</p>
     <div class="tabs" role="tablist" aria-label="匯入方式">
-      <button class="tab" role="tab" id="tab-bm" aria-selected="true" data-pane="pane-bm">書籤擷取<span class="rec">推薦</span></button>
+      <button class="tab" role="tab" id="tab-us" aria-selected="true" data-pane="pane-us">擷取腳本<span class="rec">推薦</span></button>
+      <button class="tab" role="tab" id="tab-bm" aria-selected="false" data-pane="pane-bm">書籤（手機 Chrome）</button>
       <button class="tab" role="tab" id="tab-url" aria-selected="false" data-pane="pane-url">貼網址開啟</button>
       <button class="tab" role="tab" id="tab-paste" aria-selected="false" data-pane="pane-paste">貼文字</button>
     </div>
 
-    <div class="tabpane" id="pane-bm" role="tabpanel">
+    <div class="tabpane" id="pane-us" role="tabpanel">
+      <div class="status" id="usStatus" role="status"></div>
+      <p class="hint" style="margin-top:0">裝一次「EYNY 小說擷取」腳本，之後 EYNY 文章頁右下角會多一顆 <span class="tap">📖 擷取小說</span>。點它就自動翻頁抓完、跳回這裡直接上書架，不用複製貼上。</p>
+      <div class="step-head">安裝（只要做一次）</div>
+      <ol class="steps">
+        <li>裝腳本管理器（擴充功能）：
+          <br><b>Android</b>：用 <b>Firefox</b>，選單 → 附加元件 → 裝 <b>Tampermonkey</b> 或 <b>Violentmonkey</b>。
+          <br><b>iPhone</b>：用 <b>Safari</b>，App Store 裝免費的 <b>Userscripts</b>，到「設定 → App → Safari → 延伸功能」打開它並允許所有網站。
+          <br><b>電腦</b>：Chrome／Edge／Firefox 裝 <b>Tampermonkey</b>。</li>
+        <li>用<b>同一個瀏覽器</b>按下面「安裝擷取腳本」，在跳出的畫面按<b>安裝</b>（iPhone 是點網址列的延伸功能圖示 → Userscripts → 安裝）。</li>
+        <li>回到這一頁重新整理，上方出現「已安裝擷取腳本」就完成了。</li>
+      </ol>
+      <div class="bookmarklet-row">
+        <a class="btn" id="installUserscript" href="eyny-reader.user.js">安裝擷取腳本</a>
+      </div>
+      <div class="step-head">每次看小說</div>
+      <ol class="steps">
+        <li>在同一個瀏覽器登入 EYNY，打開小說文章頁。</li>
+        <li>點右下角 <span class="tap">📖 擷取小說</span>，等它翻頁抓完。</li>
+        <li>自動跳回這裡、放上書架並打開閱讀。</li>
+      </ol>
+      <p class="hint">手機只想用 Chrome？Chrome 手機版不能裝擴充功能，請改用「書籤」分頁的方法。</p>
+    </div>
+
+    <div class="tabpane" id="pane-bm" role="tabpanel" hidden>
       <p class="notice">用過舊版書籤、或看過「載入失敗」？把舊的「擷取小說」書籤刪掉，用下面新版程式碼重建一次就好。改了什麼見下方「更新紀錄」。</p>
 
       <div class="step-head">第一步：建立書籤（只要做一次）</div>
@@ -419,6 +447,7 @@
     </details>
     <details class="help">
       <summary>更新紀錄</summary>
+      <p><b>新增擷取腳本</b>：裝一次 userscript，EYNY 文章頁就多一顆「📖 擷取小說」按鈕，抓完自動上書架，不用建書籤、不用剪貼簿。書籤方法保留給手機 Chrome。</p>
       <p><b>書籤自帶擷取程式</b>：舊版書籤要回閱讀器網址載入 extract.js，公開連結一改就「載入失敗」。新版把整支程式放進書籤，不再載入外部檔案；舊書籤刪掉重建一次即可。</p>
       <p><b>章節切分修正</b>：只用集數標題切章，前言／後記不再被當成章節；作者公告與回覆收進最後一章「作者公告與回覆」，短樓不再丟棄。已擷取的書從剪貼簿或「貼文字」重新匯入就會套用。</p>
       <p><b>章節名稱統一</b>：「第一集」「(二)…」「第7集…」統一成「第7集：標題」，番外也一樣。書架上的舊書重新整理就自動套用。</p>
@@ -1505,6 +1534,32 @@ $("clipboardBtn").addEventListener("click", function(){
   importFromClipboard("pasteStatus");
 });
 
+/* ================= import: userscript (eyny-reader.user.js) =================
+   The userscript runs inside this page, so its messages carry this
+   page's own origin; messages from any other origin are ignored. It
+   retries until acknowledged, so a repeated importId is only acked. */
+var handledImports = {};
+function onUserscriptHello(version){
+  var v = String(version || "").replace(/[^0-9.]/g, "");
+  setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。到 EYNY 文章頁點右下角「📖 擷取小說」就好。", "ok");
+}
+window.addEventListener("message", function(e){
+  if (e.origin !== location.origin) return;
+  var d = e.data;
+  if (!d || typeof d !== "object") return;
+  if (d.type === "eyny-userscript-hello"){ onUserscriptHello(d.version); return; }
+  if (d.type !== "eyny-reader-import" || d.from !== "userscript") return;
+  var p = d.payload;
+  if (!p || p.type !== "eyny-reader-import") return;
+  var id = String(p.importId || "");
+  function ack(){ window.postMessage({ type: "eyny-reader-import-ack", importId: id }, location.origin); }
+  if (id && handledImports[id]){ ack(); return; }
+  if (importFromPayload(p)){
+    if (id) handledImports[id] = true;
+    ack();
+  }
+});
+
 /* ================= import: paste URL -> open article =================
    EYNY blocks cross-site fetching (403) and login-only content is
    unreachable from here, so this tab only opens the article page;
@@ -1821,6 +1876,9 @@ function copyCode(code, label, note){
      manual paste import instead of breaking extraction. */
   var saved = lsGet("eynyReader.readerUrl");
   if (typeof saved === "string" && saved) $("readerUrl").value = saved;
+  /* served from a real https address (GitHub Pages): that is the
+     jump-back target, so the user does not have to paste it */
+  else if (location.protocol === "https:") $("readerUrl").value = location.origin + location.pathname;
   refreshBookmarklet();
   $("readerUrl").addEventListener("input", function(){
     lsSet("eynyReader.readerUrl", $("readerUrl").value.trim());
