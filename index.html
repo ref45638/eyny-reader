@@ -1,0 +1,2410 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="icon" href="data:," />
+<title>EYNY 小說閱讀器</title>
+<meta name="description" content="把 EYNY 論壇小說變成乾淨的閱讀介面：只留正文，滑動或翻頁閱讀，字體與背景可調。" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700;900&family=Noto+Sans+TC:wght@400;500;700&family=LXGW+WenKai+TC&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ink:#17302c;            /* 墨青 */
+    --ink-2:#22443e;
+    --desk:#e9ede4;           /* 青瓷桌面 */
+    --desk-2:#dfe6d8;
+    --paper:#f6efdd;          /* 宣紙 */
+    --seal:#b3402a;           /* 朱砂 */
+    --seal-dark:#93331f;
+    --gold:#b98f45;           /* 金箔線 */
+    --text:#1d2a27;
+    --muted:#5c6d66;
+    --card:#fbfaf4;
+    --line:#c9d2c2;
+    --shadow:0 10px 30px rgba(23,48,44,.14);
+    --radius:14px;
+    --serif:"Noto Serif TC","Songti TC","PMingLiU",serif;
+    --sans:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;
+    --kai:"LXGW WenKai TC","DFKai-SB","KaiTi",serif;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --desk:#101d1b; --desk-2:#0b1514; --card:#182825; --text:#e6e2d2;
+      --muted:#9db0a6; --line:#2c423c; --shadow:0 10px 30px rgba(0,0,0,.45);
+      --paper:#f6efdd;
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:var(--sans); color:var(--text);
+    background:
+      radial-gradient(1200px 500px at 85% -10%, rgba(185,143,69,.16), transparent 60%),
+      linear-gradient(180deg,var(--desk),var(--desk-2));
+    min-height:100dvh;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,input,select,textarea{font-family:inherit}
+  button{cursor:pointer}
+  :focus-visible{outline:2px solid var(--seal);outline-offset:2px;border-radius:6px}
+  .wrap{max-width:1020px;margin:0 auto;padding:0 18px 64px}
+
+  /* ---------- header / hero ---------- */
+  header.top{
+    display:flex;align-items:flex-start;gap:18px;
+    padding:34px 0 8px;
+  }
+  .seal{
+    flex:0 0 auto;width:52px;height:52px;border-radius:9px;
+    background:linear-gradient(145deg,var(--seal),var(--seal-dark));
+    color:#fbeee6;font-family:var(--serif);font-weight:900;font-size:30px;
+    display:grid;place-items:center;transform:rotate(-3deg);
+    box-shadow:0 6px 16px rgba(179,64,42,.35), inset 0 0 0 2px rgba(251,238,230,.35);
+  }
+  .top h1{
+    font-family:var(--serif);font-weight:900;letter-spacing:.04em;
+    font-size:clamp(28px,6vw,44px);line-height:1.15;margin:2px 0 8px;color:var(--ink);
+  }
+  @media (prefers-color-scheme: dark){ .top h1{color:#efe9d4} }
+  .top p{margin:0;color:var(--muted);font-size:15.5px;line-height:1.75;max-width:34em}
+  .hero-side{
+    margin-left:auto;flex:0 0 auto;display:flex;gap:14px;align-items:flex-start;
+    padding-top:6px;
+  }
+  .vtext{
+    writing-mode:vertical-rl;font-family:var(--serif);font-weight:700;
+    letter-spacing:.42em;font-size:19px;color:var(--ink-2);
+    border-right:1px solid var(--line);padding-right:12px;height:168px;
+  }
+  @media (prefers-color-scheme: dark){ .vtext{color:#cdbf9d} }
+  .vtext.small{font-size:13.5px;color:var(--muted);letter-spacing:.34em;height:168px}
+  @media (max-width:640px){ .hero-side{display:none} }
+
+  /* ---------- continue reading ---------- */
+  .continue{
+    margin-top:26px;background:var(--ink);color:#efe9d4;border-radius:var(--radius);
+    padding:20px 22px;display:flex;gap:20px;align-items:center;box-shadow:var(--shadow);
+    position:relative;overflow:hidden;
+  }
+  .continue::after{
+    content:"";position:absolute;inset:8px;border:1px solid rgba(185,143,69,.45);
+    border-radius:9px;pointer-events:none;
+  }
+  .continue .meta{flex:1;min-width:0}
+  .continue .kicker{font-size:12.5px;letter-spacing:.28em;color:#cdbf9d;margin-bottom:6px}
+  .continue h2{font-family:var(--serif);margin:0 0 6px;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .continue .sub{color:#b9c6bb;font-size:13.5px}
+  .progress-track{height:5px;background:rgba(239,233,212,.22);border-radius:99px;margin-top:12px;overflow:hidden}
+  .progress-fill{height:100%;background:var(--gold);border-radius:99px;transition:width .4s ease}
+  .btn{
+    border:0;border-radius:10px;padding:12px 20px;font-size:15px;font-weight:700;
+    background:var(--seal);color:#fdf3ec;min-height:44px;
+    box-shadow:0 6px 16px rgba(179,64,42,.32);
+  }
+  .btn:hover{background:var(--seal-dark)}
+  .btn.ghost{background:transparent;color:var(--ink-2);border:1.5px solid var(--line);box-shadow:none}
+  @media (prefers-color-scheme: dark){ .btn.ghost{color:#d8e2d4} }
+  .btn.ghost:hover{border-color:var(--gold)}
+  .btn.small{padding:8px 14px;font-size:13.5px;min-height:38px}
+  .btn:disabled{opacity:.55;cursor:wait}
+
+  /* ---------- clipboard import (landing action) ----------
+     Always visible at the top of the home view: after the
+     bookmarklet copies the extracted posts and jumps back
+     here, this is the one button the user must press, so it
+     must not hide inside a tab or below a textarea. */
+  .clip-import{
+    margin-top:24px;background:var(--ink);color:#efe9d4;border-radius:var(--radius);
+    padding:20px 22px;display:flex;gap:18px;align-items:center;box-shadow:var(--shadow);
+    position:relative;overflow:hidden;scroll-margin-top:16px;
+  }
+  .clip-import::after{
+    content:"";position:absolute;inset:8px;border:1px solid rgba(185,143,69,.45);
+    border-radius:9px;pointer-events:none;
+  }
+  .clip-import.arrived{box-shadow:0 0 0 3px var(--gold),var(--shadow)}
+  .clip-import .meta{flex:1;min-width:0;position:relative;z-index:1}
+  .clip-import h2{font-family:var(--serif);margin:0 0 6px;font-size:20px}
+  .clip-import p{margin:0;color:#b9c6bb;font-size:13.5px;line-height:1.7}
+  .clip-import .btn{
+    position:relative;z-index:1;flex:0 0 auto;font-size:17px;
+    padding:16px 26px;min-height:56px;border-radius:12px;
+  }
+  .clip-import .status{position:relative;z-index:1}
+  .clip-import .status.err{color:#ffb59d}
+  .clip-import .status.ok{color:#a8d8b9}
+  @media (max-width:640px){
+    .clip-import{flex-direction:column;align-items:stretch;padding:18px}
+    .clip-import .btn{width:100%}
+  }
+
+  /* ---------- panels ---------- */
+  section.panel{
+    margin-top:26px;background:var(--card);border:1px solid var(--line);
+    border-radius:var(--radius);box-shadow:var(--shadow);padding:22px;
+  }
+  .panel h2{font-family:var(--serif);font-size:21px;margin:0 0 4px;color:var(--ink)}
+  @media (prefers-color-scheme: dark){ .panel h2{color:#efe9d4} }
+  .panel .lede{color:var(--muted);font-size:14px;line-height:1.7;margin:0 0 16px}
+  .tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .tab{
+    border:1.5px solid var(--line);background:transparent;color:var(--muted);
+    padding:10px 16px;border-radius:99px;font-size:14.5px;font-weight:700;min-height:42px;
+  }
+  .tab[aria-selected="true"]{background:var(--ink);color:#efe9d4;border-color:var(--ink)}
+  .tab .rec{color:var(--gold);font-size:12px;margin-left:5px}
+  .tabpane[hidden]{display:none}
+  ol.steps{margin:0 0 16px;padding-left:1.4em;line-height:1.9;font-size:15px}
+  ol.steps b{color:var(--seal)}
+  .bookmarklet-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:6px 0 14px}
+  a.bookmarklet{
+    display:inline-flex;align-items:center;gap:9px;text-decoration:none;
+    background:linear-gradient(145deg,var(--ink-2),var(--ink));color:#efe9d4;
+    font-family:var(--serif);font-weight:700;font-size:16.5px;letter-spacing:.06em;
+    padding:14px 22px;border-radius:10px;border:1px dashed rgba(185,143,69,.8);
+    box-shadow:var(--shadow);min-height:50px;
+  }
+  a.bookmarklet:active{transform:translateY(1px)}
+  .hint{font-size:13px;color:var(--muted);line-height:1.7}
+  .field{margin:14px 0}
+  .field label{display:block;font-size:13px;font-weight:700;color:var(--muted);margin-bottom:7px;letter-spacing:.05em}
+  .field input[type="text"],.field input[type="url"],.field textarea{
+    width:100%;border:1.5px solid var(--line);border-radius:10px;background:transparent;
+    color:var(--text);padding:12px 14px;font-size:15px;min-height:46px;
+  }
+  .field textarea{min-height:150px;line-height:1.7;resize:vertical}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row .grow{flex:1;min-width:200px}
+  .status{font-size:14px;line-height:1.75;margin-top:12px;display:none}
+  .status.show{display:block}
+  .status.err{color:var(--seal)}
+  .status.ok{color:#2e7d4f}
+  @media (prefers-color-scheme: dark){ .status.ok{color:#7fc79b} }
+  details.help{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+  details.help summary{font-weight:700;font-size:14.5px;cursor:pointer;padding:8px 0;min-height:38px}
+  details.help p{font-size:14px;line-height:1.85;color:var(--muted);margin:6px 0}
+  details.help a{color:var(--seal)}
+  .warnbox{
+    background:rgba(179,64,42,.09);border:1.5px solid rgba(179,64,42,.45);
+    border-radius:11px;padding:13px 16px;font-size:14.5px;line-height:1.8;margin:0 0 16px;
+  }
+  .warnbox b{color:var(--seal)}
+  .step-head{font-family:var(--serif);font-weight:900;font-size:17px;margin:20px 0 8px;color:var(--ink)}
+  @media (prefers-color-scheme: dark){ .step-head{color:#efe9d4} }
+  .step-head:first-of-type{margin-top:4px}
+  .codebox{
+    width:100%;border:1.5px solid var(--line);border-radius:10px;background:transparent;
+    color:var(--muted);padding:10px 12px;font-size:12px;line-height:1.6;
+    font-family:ui-monospace,Menlo,Consolas,monospace;min-height:64px;resize:vertical;
+    word-break:break-all;
+  }
+  .tap{
+    display:inline-block;background:var(--ink);color:#efe9d4;border-radius:6px;
+    padding:1px 8px;font-size:.92em;font-weight:700;white-space:nowrap;
+  }
+
+  /* ---------- bookshelf ---------- */
+  .shelf-head{display:flex;align-items:baseline;gap:14px;margin:34px 0 6px;flex-wrap:wrap}
+  .shelf-head h2{font-family:var(--serif);font-size:23px;margin:0;color:var(--ink)}
+  @media (prefers-color-scheme: dark){ .shelf-head h2{color:#efe9d4} }
+  .shelf-head .count{color:var(--muted);font-size:13.5px}
+  .shelf-head .spacer{flex:1}
+  .shelf{
+    display:flex;flex-wrap:wrap;gap:16px 14px;align-items:flex-end;
+    padding:22px 18px 0;border-bottom:10px solid #6d4c33;
+    border-image:linear-gradient(180deg,#8a6544,#5d3f28) 1;
+    background:linear-gradient(180deg,transparent 78%,rgba(109,76,51,.14));
+    min-height:120px;
+  }
+  .book{width:86px;display:flex;flex-direction:column;align-items:center;gap:8px}
+  .spine{
+    width:64px;height:216px;border-radius:5px 8px 8px 5px;position:relative;
+    color:#f3ecd9;cursor:pointer;border:0;padding:0;text-align:center;
+    box-shadow:inset 5px 0 8px rgba(0,0,0,.35), inset -2px 0 3px rgba(255,255,255,.14), 0 8px 18px rgba(23,48,44,.25);
+    transition:transform .18s ease;
+  }
+  .spine:hover{transform:translateY(-6px)}
+  .spine .stitch{
+    position:absolute;right:7px;top:10px;bottom:10px;width:0;
+    border-right:2px dashed rgba(243,236,217,.55);
+  }
+  .spine .btitle{
+    writing-mode:vertical-rl;font-family:var(--serif);font-weight:700;font-size:16.5px;
+    letter-spacing:.14em;max-height:158px;overflow:hidden;margin:16px auto 0;line-height:1.5;
+  }
+  .spine .bauthor{
+    position:absolute;bottom:12px;left:0;right:14px;font-size:11px;letter-spacing:.2em;
+    color:rgba(243,236,217,.8);white-space:nowrap;overflow:hidden;
+  }
+  .spine .pct{
+    position:absolute;top:8px;left:8px;font-size:10.5px;font-weight:700;
+    background:rgba(0,0,0,.28);padding:2px 6px;border-radius:99px;
+  }
+  .book .bmeta{font-size:12px;color:var(--muted);text-align:center;line-height:1.5;width:100%}
+  .book .bmeta .t{display:block;color:var(--text);font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .book .del{
+    background:none;border:0;color:var(--muted);font-size:12.5px;padding:8px 12px;min-height:36px;
+  }
+  .book .del:hover{color:var(--seal)}
+  .empty{
+    padding:34px 10px 40px;text-align:center;color:var(--muted);font-size:15px;line-height:1.9;width:100%;
+  }
+  .empty .big{font-family:var(--serif);font-size:19px;color:var(--ink-2)}
+  @media (prefers-color-scheme: dark){ .empty .big{color:#cdbf9d} }
+  .shelf-tools{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+  footer.note{margin-top:40px;color:var(--muted);font-size:13px;line-height:1.8;text-align:center}
+
+  /* ---------- toast & modal ---------- */
+  #toast{
+    position:fixed;left:50%;bottom:calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    transform:translate(-50%,20px);background:var(--ink);color:#efe9d4;
+    padding:13px 20px;border-radius:11px;font-size:14.5px;box-shadow:var(--shadow);
+    opacity:0;pointer-events:none;transition:.25s ease;z-index:200;max-width:min(92vw,480px);text-align:center;line-height:1.6;
+  }
+  #toast.show{opacity:1;transform:translate(-50%,0)}
+  .modal-back{
+    position:fixed;inset:0;background:rgba(12,22,20,.55);z-index:150;
+    display:none;place-items:center;padding:20px;
+  }
+  .modal-back.show{display:grid}
+  .modal{background:var(--card);color:var(--text);border-radius:16px;padding:24px;max-width:400px;width:100%;box-shadow:var(--shadow)}
+  .modal h3{font-family:var(--serif);margin:0 0 10px;font-size:19px}
+  .modal p{color:var(--muted);line-height:1.75;font-size:14.5px;margin:0 0 18px}
+  .modal .row{justify-content:flex-end}
+</style>
+</head>
+<body>
+<div class="wrap" id="homeView">
+  <header class="top">
+    <div class="seal" aria-hidden="true">閱</div>
+    <div>
+      <h1>EYNY 小說閱讀器</h1>
+      <p>把伊莉論壇的小說抽成只剩正文的乾淨頁面——沒有留言、沒有側邊欄、沒有廣告。像小說 App 一樣滑動或翻頁閱讀，字體大小、行距、背景都能自己調。</p>
+    </div>
+    <div class="hero-side" aria-hidden="true">
+      <div class="vtext small">滑動翻頁任選</div>
+      <div class="vtext">只留文字</div>
+    </div>
+  </header>
+
+  <section class="clip-import" id="clipImportBox" aria-labelledby="clipImportTitle">
+    <div class="meta">
+      <h2 id="clipImportTitle">剛擷取完小說？</h2>
+      <p>書籤小工具擷取的內容在剪貼簿裡，按「從剪貼簿匯入並閱讀」就會上書架並直接打開閱讀。</p>
+      <div class="status" id="clipImportStatus" role="status"></div>
+    </div>
+    <button class="btn" id="clipImportBtn" type="button">從剪貼簿匯入並閱讀</button>
+  </section>
+
+  <div id="continueBox"></div>
+
+  <section class="panel" aria-labelledby="importTitle">
+    <h2 id="importTitle">匯入小說</h2>
+    <p class="lede">先講清楚：EYNY 會擋其他網站代抓（貼網址會回 403），需要登入的文章也拿不到，所以「貼網址自動擷取」這條路走不通。正確做法是讓 JS 在你已登入的 EYNY 文章頁裡執行——點一下書籤，整串文章自動翻頁擷取完，跳回閱讀器按一顆按鈕就上書架開始看。</p>
+    <div class="tabs" role="tablist" aria-label="匯入方式">
+      <button class="tab" role="tab" id="tab-bm" aria-selected="true" data-pane="pane-bm">書籤擷取<span class="rec">推薦</span></button>
+      <button class="tab" role="tab" id="tab-url" aria-selected="false" data-pane="pane-url">貼網址開啟</button>
+      <button class="tab" role="tab" id="tab-paste" aria-selected="false" data-pane="pane-paste">貼文字</button>
+    </div>
+
+    <div class="tabpane" id="pane-bm" role="tabpanel">
+      <div class="warnbox"><b>「載入失敗」是舊版的設計問題，不是你操作錯誤</b>：舊書籤執行時要回閱讀器網址載入擷取程式（extract.js），但公開連結更新後網址多了一段，舊書籤裡存的網址對不上，載入就失敗。<b>這一版把整支擷取程式直接放進書籤本身，不再連回閱讀器載入任何檔案</b>，之後閱讀器網址怎麼變都不影響擷取。請把舊的「擷取小說」書籤<b>刪掉，用下面新版程式碼重建</b>——程式碼開頭是 javascript:(function，不要改它。執行後會<b>立刻跳出「擷取小工具啟動中」</b>，逐頁擷取完會自動跳回這個閱讀器，按一顆按鈕就上書架開始看。</div>
+      <div class="warnbox"><b>章節切錯、內容缺漏已修復。</b>舊版把每集的「前言／後記」當成章節標題、抓不到「書名 第X集【…】」這種標題，作者回覆留言的短樓還會變成雜訊章節，擷取時也會丟掉太短的樓層。新版只用集數標題切章，作者公告與回覆統一收進最後一章「作者公告與回覆」，短樓不再丟棄。<b>已經擷取好的資料不用重抓</b>：剪貼簿裡還在的話按上方「從剪貼簿匯入並閱讀」重新匯入，同一本書會直接更新成新切法；之後擷取新書前，記得用新版程式碼重建一次書籤。</div>
+      <div class="warnbox"><b>章節名稱已統一。</b>作者寫法不一的「第一集」「(二)…」「第7集…」會自動換算成同一種格式「第7集：標題」，番外也一樣（例：「番外小瑄篇 第4集：…」）。<b>書架上的舊書重新整理就會自動套用</b>，不用重新匯入。閱讀時工具列隱藏後，畫面上方會留一顆「工具列」小按鈕，隨時點它叫回；工具列右邊也有全螢幕按鈕（iPhone 的瀏覽器不允許網頁全螢幕，點了會說明替代做法）。</div>
+
+      <div class="step-head">第一步：建立書籤（只要做一次，舊書籤請刪掉重建）</div>
+      <div class="field">
+        <label for="readerUrl">閱讀器的公開網址（擷取完跳回書架用；擷取本身不需要）</label>
+        <input type="url" id="readerUrl" placeholder="https://…" autocomplete="off" spellcheck="false" />
+        <p class="hint">貼上你存書籤、打開閱讀器的那個公開連結，貼一次這個瀏覽器會記住，擷取完就會自動跳回來。沒填也能擷取，只是要自己打開閱讀器、到「貼文字」分頁貼上匯入。擷取程式已完整包在書籤裡，不會連回這個網址載入任何東西，所以公開連結之後更新，擷取照樣能用（只有自動跳回的目標會舊掉，把新網址貼回這裡、重建一次書籤即可更新）。</p>
+      </div>
+      <div class="bookmarklet-row">
+        <button class="btn" id="copyBookmarklet" type="button">複製小工具程式碼</button>
+        <a class="bookmarklet" id="bookmarkletLink" href="#">擷取小說</a>
+      </div>
+      <div class="status" id="copyStatus" role="status"></div>
+      <p class="hint"><b>手機 Chrome：</b></p>
+      <ol class="steps">
+        <li>按上面「複製小工具程式碼」。</li>
+        <li>點 Chrome 右上角 <span class="tap">⋮</span> → <span class="tap">☆ 加入書籤</span>（隨便存哪一頁都可以）。</li>
+        <li>再點 <span class="tap">⋮</span> → <span class="tap">書籤</span>，找到剛存的那個，點它右邊的 <span class="tap">⋮</span> → <span class="tap">編輯</span>。</li>
+        <li>名稱改成 <b>擷取小說</b>；網址欄<b>全選刪掉</b>，貼上剛複製的程式碼。</li>
+        <li>檢查網址開頭是 <b>javascript:(function</b>，後面是完整的擷取程式。如果內容很短、或看到 <b>extract.js</b>、「載入失敗」字樣，那是舊版，刪掉重貼。貼上時如果 javascript: 被 Chrome 吃掉，手動把這幾個字補回去，然後儲存。</li>
+      </ol>
+      <p class="hint"><b>桌機 Chrome：</b>把「擷取小說」那顆按鈕直接拖到書籤列就好。</p>
+      <div class="field">
+        <label for="codePreview">小工具程式碼（複製按鈕沒反應時，長按這裡全選複製）</label>
+        <textarea class="codebox" id="codePreview" readonly spellcheck="false"></textarea>
+      </div>
+
+      <div class="step-head">第二步：在 EYNY 文章頁執行（每次看小說時）</div>
+      <ol class="steps">
+        <li>在同一個 Chrome <b>登入 EYNY</b>，打開想看的小說文章頁，確認內容看得到。</li>
+        <li>點一下<b>網址列</b>，輸入 <b>擷取小說</b>，點建議清單裡<b>有星號／書籤圖示、網址開頭是 javascript: 的那一列</b>。<br>
+        <span class="hint">⚠️ 不要按鍵盤的「前往」（那會變成搜尋「擷取小說」）；不要點放大鏡圖示的搜尋建議；也不要從書籤選單點（不會在當前頁面執行），或把程式碼貼到網址列（Chrome 會吃掉 javascript: 開頭）。</span></li>
+        <li>畫面立刻跳出「擷取小工具啟動中」→ 自動逐頁抓樓主正文（跳過留言與側邊欄）→ 抓完自動跳回這個閱讀器。</li>
+        <li>回到閱讀器後，按<b>書架首頁最上方</b>那顆「<b>從剪貼簿匯入並閱讀</b>」大按鈕，整本就上書架並打開，滑動／翻頁、字體、背景都能調，進度會記住。擷取資料是經剪貼簿傳過來的，所以中間不要複製其他東西。</li>
+      </ol>
+
+      <div class="step-head">先驗證執行方式對不對</div>
+      <p class="hint" style="margin-top:0">不確定書籤有沒有建對，可以先用同樣方法建一個「測試擷取」書籤，在任何頁面用網址列輸入「測試擷取」執行——跳出「測試成功」就代表方法正確，再換正式版。</p>
+      <div class="bookmarklet-row">
+        <button class="btn ghost" id="copyTestBookmarklet" type="button">複製測試程式碼</button>
+      </div>
+
+    </div>
+
+    <div class="tabpane" id="pane-url" role="tabpanel" hidden>
+      <div class="warnbox"><b>貼網址不能直接擷取，這不是你操作錯誤：</b>EYNY 封鎖其他網站代抓，請求會回 <b>403</b>；就算沒被擋，需要登入的內容也拿不到。擷取只能在你已登入的 EYNY 頁面裡用書籤小工具完成。</div>
+      <p class="hint" style="margin-top:0">這裡的用途是：貼上文章網址，一鍵在新分頁打開它，然後照「書籤擷取」第二步，在那一頁執行小工具。</p>
+      <div class="field">
+        <label for="urlInput">EYNY 文章網址</label>
+        <div class="row">
+          <input type="url" id="urlInput" class="grow" placeholder="https://www52.eyny.com/forum.php?mod=viewthread&amp;tid=…" autocomplete="off" spellcheck="false" />
+          <button class="btn" id="openUrlBtn" type="button">打開這篇文章</button>
+        </div>
+      </div>
+      <div class="status" id="urlStatus" role="status"></div>
+    </div>
+
+    <div class="tabpane" id="pane-paste" role="tabpanel" hidden>
+      <p class="hint" style="margin-top:0">把文章內容整段貼上也可以，會自動清掉論壇雜訊與 BBCode 殘碼、依「第X集／第X章」標題切章節（前言、後記不會被誤切）。如果貼的是書籤小工具複製的擷取資料，會直接還原成一本書，重新貼上匯入就能用新切法更新舊書。</p>
+      <div class="field">
+        <label for="pasteTitle">書名（可留空，自動判斷）</label>
+        <input type="text" id="pasteTitle" placeholder="例如：某某小說" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="pasteText">文章內容</label>
+        <textarea id="pasteText" placeholder="在這裡貼上小說內容…"></textarea>
+      </div>
+      <div class="row">
+        <button class="btn" id="importPasteBtn" type="button">匯入並閱讀</button>
+        <button class="btn ghost" id="clipboardBtn" type="button">從剪貼簿匯入並閱讀</button>
+      </div>
+      <div class="status" id="pasteStatus" role="status"></div>
+    </div>
+
+    <details class="help">
+      <summary>點了書籤還是沒反應？逐項檢查</summary>
+      <p>1. <b>先確認是新版書籤</b>：編輯書籤看網址，開頭應該是 <b>javascript:(function</b>，後面是完整的擷取程式，且不含 <b>extract.js</b>。舊版書籤會回閱讀器網址載入程式，公開連結一更新就「載入失敗」；刪掉舊書籤，用新版程式碼重建即可，之後不用再因為網址變動重建。</p>
+      <p>2. <b>執行方式</b>：在 EYNY 文章頁點網址列、輸入「擷取小說」、點建議清單裡有星號／書籤圖示、網址開頭 javascript: 的那一列。不要按鍵盤「前往」（會變搜尋）、不要從書籤選單點、不要把程式碼貼到網址列。</p>
+      <p>3. <b>先跑測試書籤</b>：用「複製測試程式碼」重建「測試擷取」書籤，在任何頁面用網址列執行，跳出「測試成功」代表書籤和執行方式都正確，再換正式版。</p>
+      <p>4. <b>還跳出「載入失敗」</b>：那是舊版書籤還在（新版根本不載入外部程式）。照第 1 點檢查書籤內容，刪掉舊的、用新版程式碼重建。</p>
+      <p>5. <b>擷取中斷或某一頁抓取失敗</b>：通常是網路不穩。已抓到的部分會先匯入；重新整理文章頁再執行一次書籤，可以重新抓完整串（同網址重新匯入會更新內容、保留進度）。</p>
+      <p>6. <b>跳出「沒抓到正文」</b>：通常是這個 Chrome 還沒登入 EYNY，或文章要回覆才能看。先在原頁面確認內容看得到，再執行一次。</p>
+    </details>
+    <details class="help">
+      <summary>為什麼貼網址會 403？需要登入的文章怎麼看？</summary>
+      <p>EYNY 封鎖其他網站和伺服器代抓文章，所以貼網址直接抓會回 403，這不是你操作錯誤，這條路也修不好。書籤小工具是在你自己的 Chrome、EYNY 文章頁裡面跑的 JS，跟你手動翻頁看到的是同一份內容，所以先到 <a href="https://www.eyny.com/" target="_blank" rel="noopener">EYNY 伊莉討論區</a> 登入、打開文章再執行小工具，登入後才看得到的內容也抓得到。你的帳號密碼和 Cookie 不會離開你的瀏覽器。注意要在執行小工具的那個瀏覽器登入才算數。</p>
+    </details>
+    <details class="help">
+      <summary>書和進度存在哪裡？</summary>
+      <p>書和閱讀進度都存在這個閱讀器的瀏覽器本機，不上傳任何伺服器。同一篇文章重新擷取匯入會更新內容並保留進度。換裝置或清除瀏覽資料就不見了，書架下方有「匯出備份」可以存成檔案再匯入。</p>
+    </details>
+  </section>
+
+  <div class="shelf-head">
+    <h2>我的書架</h2>
+    <span class="count" id="shelfCount"></span>
+    <span class="spacer"></span>
+  </div>
+  <div class="shelf" id="shelf"></div>
+  <div class="shelf-tools">
+    <button class="btn ghost small" id="exportBtn" type="button">匯出備份</button>
+    <button class="btn ghost small" id="importBtn" type="button">匯入備份</button>
+    <input type="file" id="importFile" accept="application/json,.json" hidden />
+    <button class="btn ghost small" id="demoBtn" type="button">載入示範短篇試讀</button>
+  </div>
+
+  <footer class="note">閱讀器只整理你自己能看到的內容，書籍與進度都留在你的瀏覽器裡。</footer>
+</div>
+
+<!-- ================= reader ================= -->
+<style>
+  #readerView{
+    position:fixed;inset:0;z-index:100;display:none;
+    --r-bg:#f6efdd;--r-text:#2c2620;--r-muted:#8a7d68;--r-bar:rgba(246,239,221,.94);
+    --r-line:#ddd0b4;--r-accent:#b3402a;
+    background:var(--r-bg);color:var(--r-text);
+  }
+  #readerView.open{display:block}
+  #readerView[data-theme="white"]{--r-bg:#fdfdfc;--r-text:#22252a;--r-muted:#8b9096;--r-bar:rgba(253,253,252,.94);--r-line:#e3e5e8}
+  #readerView[data-theme="night"]{--r-bg:#14181d;--r-text:#c9cdd4;--r-muted:#6d7682;--r-bar:rgba(20,24,29,.94);--r-line:#2a3038;--r-accent:#d97b5f}
+  #readerView[data-theme="green"]{--r-bg:#dcead2;--r-text:#26331f;--r-muted:#71816a;--r-bar:rgba(220,234,210,.94);--r-line:#b9cfa9}
+  .r-topbar,.r-bottombar{
+    position:absolute;left:0;right:0;z-index:20;background:var(--r-bar);
+    backdrop-filter:blur(8px);display:flex;align-items:center;gap:6px;
+    padding:8px 12px;transition:transform .25s ease,opacity .25s ease;
+  }
+  .r-topbar{top:0;z-index:35;border-bottom:1px solid var(--r-line);padding-top:max(8px,env(safe-area-inset-top,0px))}
+  .r-bottombar{
+    bottom:0;border-top:1px solid var(--r-line);justify-content:space-between;
+    padding-bottom:max(8px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    font-size:13px;color:var(--r-muted);
+  }
+  #readerView.bars-hidden .r-topbar{transform:translateY(-110%);opacity:0;pointer-events:none}
+  #readerView.bars-hidden .r-bottombar{transform:translateY(110%);opacity:0;pointer-events:none}
+  /* Always-available way back to the header: when the bars are
+     hidden, a small translucent pill stays at the top edge so
+     the toolbar can be summoned with one tap at any time,
+     without guessing where to tap or scrolling back up. */
+  .r-summon{
+    position:absolute;left:50%;top:max(6px,env(safe-area-inset-top,0px));
+    transform:translate(-50%,-6px);z-index:36;
+    background:var(--r-bar);color:var(--r-muted);
+    border:1px solid var(--r-line);border-radius:99px;
+    padding:7px 16px;font-size:13px;font-weight:700;min-height:36px;
+    box-shadow:0 4px 14px rgba(0,0,0,.14);backdrop-filter:blur(8px);
+    opacity:0;visibility:hidden;pointer-events:none;
+    transition:opacity .25s ease,transform .25s ease,visibility .25s;
+  }
+  #readerView.bars-hidden .r-summon{
+    opacity:.94;visibility:visible;pointer-events:auto;transform:translate(-50%,0);
+  }
+  #readerView:has(.r-scrim.show) .r-summon{opacity:0;visibility:hidden;pointer-events:none}
+  .r-btn.fs{font-size:19px;line-height:1;padding:8px 8px;min-width:44px}
+  .r-btn{
+    background:none;border:0;color:var(--r-text);font-size:15px;font-weight:700;
+    min-width:44px;min-height:44px;padding:8px 10px;border-radius:9px;
+  }
+  .r-btn:hover{background:rgba(128,128,128,.14)}
+  .r-title{flex:1;min-width:0;text-align:center}
+  .r-title .bt{font-family:var(--serif);font-weight:700;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r-title .ct{font-size:12px;color:var(--r-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r-scroll{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .r-pagewrap{position:absolute;inset:0;overflow:hidden}
+  .r-content{
+    max-width:var(--r-width,680px);margin:0 auto;padding:84px 26px 110px;
+    font-size:var(--r-fontsize,19px);line-height:var(--r-lineheight,1.9);
+  }
+  .r-pagewrap .r-content{padding-top:70px;padding-bottom:64px;height:100%}
+  .r-content.font-serif{font-family:var(--serif)}
+  .r-content.font-sans{font-family:var(--sans)}
+  .r-content.font-kai{font-family:var(--kai)}
+  .r-chapter-title{
+    font-family:var(--serif);font-weight:900;font-size:1.35em;line-height:1.5;
+    margin:0 0 1.1em;text-align:center;letter-spacing:.03em;
+  }
+  .r-chapter-title::after{
+    content:"";display:block;width:44px;height:3px;border-radius:99px;
+    background:var(--r-accent);margin:.65em auto 0;opacity:.75;
+  }
+  .r-content p{margin:0 0 .95em;text-indent:2em;text-align:justify;word-break:break-word}
+  .r-content p.no-indent{text-indent:0}
+  .r-chapter-nav{
+    display:flex;gap:12px;margin-top:2.2em;padding-top:1.4em;border-top:1px solid var(--r-line);
+  }
+  .r-chapter-nav button{
+    flex:1;background:none;border:1.5px solid var(--r-line);color:var(--r-text);
+    border-radius:11px;padding:14px;font-size:15px;font-weight:700;min-height:50px;
+    font-family:var(--serif);
+  }
+  .r-chapter-nav button:disabled{opacity:.35}
+  .r-end{text-align:center;color:var(--r-muted);font-family:var(--serif);letter-spacing:.5em;margin-top:2.4em;font-size:15px}
+  .r-tapzone{position:absolute;top:0;bottom:0;width:32%;z-index:10}
+  .r-tapzone.left{left:0}.r-tapzone.right{right:0}
+  .r-tapzone.center{left:32%;width:36%}
+  .r-pageno{font-variant-numeric:tabular-nums}
+
+  /* drawer & sheet */
+  .r-scrim{position:absolute;inset:0;background:rgba(10,16,15,.45);z-index:30;display:none}
+  .r-scrim.show{display:block}
+  .r-drawer{
+    position:absolute;top:0;bottom:0;right:0;width:min(84vw,340px);z-index:40;
+    background:var(--r-bg);color:var(--r-text);box-shadow:-12px 0 32px rgba(0,0,0,.25);
+    transform:translateX(105%);transition:transform .28s ease;display:flex;flex-direction:column;
+  }
+  .r-drawer.show{transform:none}
+  .r-drawer header{
+    padding:18px 20px 12px;border-bottom:1px solid var(--r-line);
+    display:flex;align-items:center;gap:10px;
+  }
+  .r-drawer header h3{font-family:var(--serif);margin:0;font-size:18px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .r-toc{overflow-y:auto;padding:8px 10px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  .r-toc button{
+    display:flex;width:100%;text-align:left;background:none;border:0;color:var(--r-text);
+    padding:13px 12px;border-radius:9px;font-size:15px;min-height:48px;align-items:center;gap:10px;
+    font-family:var(--serif);
+  }
+  .r-toc button:hover{background:rgba(128,128,128,.12)}
+  .r-toc button.current{color:var(--r-accent);font-weight:700}
+  .r-toc .n{color:var(--r-muted);font-size:12.5px;font-variant-numeric:tabular-nums;flex:0 0 auto}
+  .r-sheet{
+    position:absolute;left:0;right:0;bottom:0;z-index:40;background:var(--r-bg);color:var(--r-text);
+    border-top:1px solid var(--r-line);border-radius:18px 18px 0 0;
+    box-shadow:0 -12px 32px rgba(0,0,0,.22);
+    transform:translateY(105%);transition:transform .28s ease;
+    padding:20px 22px calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    max-height:82dvh;overflow-y:auto;
+  }
+  .r-sheet.show{transform:none}
+  .r-sheet h3{font-family:var(--serif);margin:0 0 16px;font-size:18px}
+  .set-row{display:flex;align-items:center;gap:14px;margin:16px 0}
+  .set-row .lab{flex:0 0 74px;font-size:14px;font-weight:700;color:var(--r-muted)}
+  .seg{display:flex;gap:8px;flex-wrap:wrap}
+  .seg button{
+    border:1.5px solid var(--r-line);background:none;color:var(--r-text);
+    padding:10px 16px;border-radius:99px;font-size:14.5px;font-weight:700;min-height:42px;
+  }
+  .seg button[aria-pressed="true"]{background:var(--r-accent);border-color:var(--r-accent);color:#fff}
+  .stepper{display:flex;align-items:center;gap:12px}
+  .stepper button{
+    width:44px;height:44px;border-radius:50%;border:1.5px solid var(--r-line);
+    background:none;color:var(--r-text);font-size:16px;font-weight:700;white-space:nowrap;
+  }
+  .stepper .val{min-width:64px;text-align:center;font-variant-numeric:tabular-nums;font-size:15px}
+  .swatches{display:flex;gap:12px}
+  .swatch{
+    width:48px;height:48px;border-radius:50%;border:2px solid var(--r-line);padding:0;position:relative;
+  }
+  .swatch[aria-pressed="true"]{border-color:var(--r-accent);box-shadow:0 0 0 3px rgba(179,64,42,.3)}
+  .swatch span{position:absolute;left:50%;top:52px;transform:translateX(-50%);font-size:11.5px;color:var(--r-muted);white-space:nowrap}
+  .set-row.swatches-row{margin-bottom:34px}
+  @media (prefers-reduced-motion: reduce){
+    .r-topbar,.r-bottombar,.r-drawer,.r-sheet,.r-summon,.spine,#toast{transition:none}
+  }
+</style>
+
+<div id="readerView" data-theme="paper" aria-label="閱讀器">
+  <div class="r-scroll" id="readerScroll">
+    <article class="r-content font-serif" id="scrollContent"></article>
+  </div>
+  <div class="r-pagewrap" id="readerPageWrap" hidden>
+    <article class="r-content font-serif" id="pageContent"></article>
+    <div class="r-tapzone left" id="tapPrev" aria-hidden="true"></div>
+    <div class="r-tapzone center" id="tapCenter" aria-hidden="true"></div>
+    <div class="r-tapzone right" id="tapNext" aria-hidden="true"></div>
+  </div>
+
+  <div class="r-topbar">
+    <button class="r-btn" id="rBack" type="button">‹ 書架</button>
+    <div class="r-title">
+      <div class="bt" id="rBookTitle"></div>
+      <div class="ct" id="rChapterTitle"></div>
+    </div>
+    <button class="r-btn" id="rTocBtn" type="button">目錄</button>
+    <button class="r-btn" id="rSetBtn" type="button">設定</button>
+    <button class="r-btn fs" id="rFsBtn" type="button" aria-label="全螢幕" title="全螢幕">⛶</button>
+  </div>
+  <button class="r-summon" id="rSummon" type="button" aria-label="顯示工具列">▾ 工具列</button>
+  <div class="r-bottombar">
+    <span id="rProgressText"></span>
+    <span class="r-pageno" id="rPageText"></span>
+  </div>
+
+  <div class="r-scrim" id="rScrim"></div>
+
+  <aside class="r-drawer" id="rDrawer" aria-label="章節目錄">
+    <header><h3 id="rDrawerTitle">目錄</h3><button class="r-btn" id="rDrawerClose" type="button">✕</button></header>
+    <nav class="r-toc" id="rToc"></nav>
+  </aside>
+
+  <section class="r-sheet" id="rSheet" aria-label="閱讀設定">
+    <h3>閱讀設定</h3>
+    <div class="set-row">
+      <span class="lab">閱讀方式</span>
+      <div class="seg" id="setMode">
+        <button type="button" data-v="scroll">滑動閱讀</button>
+        <button type="button" data-v="page">翻頁閱讀</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <span class="lab">字體大小</span>
+      <div class="stepper">
+        <button type="button" id="fontMinus" aria-label="縮小字體">A−</button>
+        <span class="val" id="fontVal"></span>
+        <button type="button" id="fontPlus" aria-label="放大字體">A+</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <span class="lab">行距</span>
+      <div class="stepper">
+        <button type="button" id="lhMinus" aria-label="縮小行距">−</button>
+        <span class="val" id="lhVal"></span>
+        <button type="button" id="lhPlus" aria-label="加大行距">＋</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <span class="lab">字型</span>
+      <div class="seg" id="setFont">
+        <button type="button" data-v="serif" style="font-family:var(--serif)">宋體</button>
+        <button type="button" data-v="sans" style="font-family:var(--sans)">黑體</button>
+        <button type="button" data-v="kai" style="font-family:var(--kai)">楷體</button>
+      </div>
+    </div>
+    <div class="set-row swatches-row">
+      <span class="lab">背景</span>
+      <div class="swatches" id="setTheme">
+        <button type="button" class="swatch" data-v="paper" style="background:#f6efdd" aria-label="宣紙"><span>宣紙</span></button>
+        <button type="button" class="swatch" data-v="white" style="background:#fdfdfc" aria-label="純白"><span>純白</span></button>
+        <button type="button" class="swatch" data-v="green" style="background:#dcead2" aria-label="護眼綠"><span>護眼綠</span></button>
+        <button type="button" class="swatch" data-v="night" style="background:#14181d" aria-label="夜讀"><span>夜讀</span></button>
+      </div>
+    </div>
+    <div class="set-row">
+      <span class="lab">版面寬度</span>
+      <div class="seg" id="setWidth">
+        <button type="button" data-v="600">窄</button>
+        <button type="button" data-v="680">適中</button>
+        <button type="button" data-v="780">寬</button>
+      </div>
+    </div>
+    <div class="set-row">
+      <span class="lab">全螢幕</span>
+      <div class="seg">
+        <button type="button" id="fsSetBtn">進入全螢幕</button>
+      </div>
+    </div>
+    <p class="hint" style="color:var(--r-muted)">工具列隱藏後，畫面上方會留一顆「▾ 工具列」小按鈕，隨時點它就能把工具列叫回來；點內文（翻頁模式點畫面中間）也可以顯示／隱藏。翻頁模式：點畫面右側下一頁、左側上一頁，也可以左右滑動。全螢幕在 Android／電腦瀏覽器可直接使用；iPhone 的 Chrome／Safari 不允許網頁全螢幕，點了會說明替代做法。</p>
+  </section>
+</div>
+
+<div id="toast" role="status"></div>
+<div class="modal-back" id="modalBack">
+  <div class="modal" role="alertdialog" aria-labelledby="modalTitle" aria-describedby="modalBody">
+    <h3 id="modalTitle"></h3>
+    <p id="modalBody"></p>
+    <div class="row">
+      <button class="btn ghost" id="modalCancel" type="button">取消</button>
+      <button class="btn" id="modalOk" type="button">確定</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= storage ================= */
+var LS_BOOKS = "eynyReader.books.v1";
+var LS_SETTINGS = "eynyReader.settings.v1";
+var memoryFallback = {};
+function lsGet(key){
+try { var v = localStorage.getItem(key); return v == null? null: JSON.parse(v);}
+catch(e){ return key in memoryFallback? memoryFallback[key]: null;}
+}
+function lsSet(key, value){
+memoryFallback[key] = value;
+try { localStorage.setItem(key, JSON.stringify(value)); return true;}
+catch(e){ return false;}
+}
+
+var settings = Object.assign(
+{ mode:"scroll", fontSize:19, lineHeight:1.9, font:"serif", theme:"paper", width:680},
+lsGet(LS_SETTINGS) || {}
+);
+var books = lsGet(LS_BOOKS) || [];
+if (!Array.isArray(books)) books = [];
+
+function saveSettings(){ lsSet(LS_SETTINGS, settings);}
+var quotaWarned = false;
+function saveBooks(){
+var ok = lsSet(LS_BOOKS, books);
+if (!ok &&!quotaWarned){
+quotaWarned = true;
+toast("瀏覽器本機空間已滿，這次變更可能存不下來。建議先匯出備份、刪掉看完的書。");
+}
+return ok;
+}
+
+/* ================= utils ================= */
+function $(id){ return document.getElementById(id);}
+function esc(s){
+return String(s == null? "": s)
+.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+.replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function uid(){ return "b" + Date.now().toString(36) + Math.random().toString(36).slice(2,8);}
+var toastTimer = null;
+function toast(msg){
+var t = $("toast"); t.textContent = msg; t.classList.add("show");
+clearTimeout(toastTimer);
+toastTimer = setTimeout(function(){ t.classList.remove("show");}, 3400);
+}
+var modalResolve = null;
+function confirmModal(title, body, okText, hideCancel){
+$("modalTitle").textContent = title;
+$("modalBody").textContent = body;
+$("modalOk").textContent = okText || "確定";
+$("modalCancel").style.display = hideCancel ? "none" : "";
+$("modalBack").classList.add("show");
+return new Promise(function(res){ modalResolve = res;});
+}
+$("modalOk").addEventListener("click", function(){
+$("modalBack").classList.remove("show");
+if (modalResolve) modalResolve(true);
+});
+$("modalCancel").addEventListener("click", function(){
+$("modalBack").classList.remove("show");
+if (modalResolve) modalResolve(false);
+});
+function fmtDate(ts){
+var d = new Date(ts);
+return (d.getMonth()+1) + "/" + d.getDate();
+}
+function charCount(book){
+var n = 0;
+book.chapters.forEach(function(c){ c.paras.forEach(function(p){ n += p.length;});});
+return n;
+}
+function fmtChars(n){
+if (n >= 10000) return (n/10000).toFixed(1).replace(/\.0$/,"") + " 萬字";
+return n + " 字";
+}
+
+/* ================= text cleaning & chapter splitting ================= */
+var NOISE_PATTERNS = [
+/^本帖最後由.*編輯.*$/,
+/^本帖隱藏的內容.*$/,
+/^發表於\s.*$/,
+/^(回覆|引用|支持|反對|收藏|分享|舉報|道具|評分|只看該作者|只看大圖|閱讀模式)$/,
+/^\u3010?伊莉討論區\u3011?.*$/,
+/^www\.eyny\.com.*$/i,
+/^https?:\/\/\S*eyny\.com\S*$/i,
+/^\d+\s*#$/,
+/^沙發$|^板凳$|^地板$/,
+/^附件[:：].*$/,
+/^下載附件.*$/,
+/^(上一章|下一章|返回目錄|加入書籤|推薦本書)$/,
+/^={3,}$|^-{3,}$|^\*{3,}$|^~{3,}$/
+];
+/* Discuz posts often carry raw BBCode residue ([font=], [backcolor=…])
+   that survived extraction; it breaks heading detection and reads as
+   garbage, so strip the tag shells and keep the text inside. */
+function stripBBCode(s){
+return s
+.replace(/\[backcolor=[^\]]*\]+/gi,"")
+.replace(/\[(font|color|size|align)=[^\]]*\]/gi,"")
+.replace(/\[url=[^\]]*\]/gi,"")
+.replace(/\[img[^\]]*\]/gi,"")
+.replace(/\[attach\]\d+\[\/attach\]/gi,"")
+.replace(/\[(table|tr|td)(=[^\]]*)?\]/gi,"")
+.replace(/\[\/?(font|color|size|align|backcolor|b|i|u|table|tr|td|url|quote|code|list)\]/gi,"");
+}
+function cleanLines(text){
+var out = [];
+String(text || "").replace(/\r\n?/g,"\n").split("\n").forEach(function(line){
+var s = stripBBCode(line.replace(/[\u00a0\u3000]/g," ")).trim();
+if (!s) return;
+for (var i=0;i<NOISE_PATTERNS.length;i++){
+if (NOISE_PATTERNS[i].test(s)) return;
+}
+out.push(s);
+});
+return out;
+}
+
+/* Chapter splitting, rebuilt after debugging a real 218-post thread
+   where the old rules produced 90 chapters for ~35 episodes:
+   - 前言/後記 are NOT chapter headings. Almost every episode post
+     contains them, so treating them as headings titled most
+     chapters 「前言」 and split episodes in two.
+   - Episode titles rarely start the line: 主題名稱：書名 on one
+     line and 第X集【…】 on the next, or 書名 第X集【…】,
+     番外小瑄篇 第X集 …, (二)標題 字數：… 作者：…, 書名(26)標題.
+     A heading is a short, non-sentence line carrying an episode
+     marker, looked for near the top of a post.
+   - Most OP posts in a long thread are quote-replies to readers
+     (「某人 發表於 …」+ reply, a few hundred chars). They are not
+     chapters; they are preserved in one appendix chapter at the
+     end instead of interleaving as noise chapters.
+   - A long post with no heading is either a continuation of the
+     previous episode (append) or a new episode whose title line
+     is missing (own chapter) — 作者/字數 meta, 前言 or 本文開始
+     near the top marks a new episode.
+   - The first post is often an announcement/index that also
+     contains episode 1 deep inside; a strong heading (【…】 or
+     字數 on the line) after a long stretch splits it there, but
+     index entries listed in announcements do not split. */
+var EP_NUM = "[0-9０-９零〇一二三四五六七八九十百千萬兩]+";
+var EP_RE = new RegExp("第\\s*" + EP_NUM + "\\s*[集章回節卷話]");
+var CHAPTER_RE = EP_RE;
+function headingTitle(line){
+var s = line.replace(/\s+/g," ").trim();
+if (s.length < 3 || s.length > 64) return null;
+if (/[。！；]/.test(s)) return null; /* a sentence, not a title */
+if (/https?:\/\//i.test(s)) return null; /* index link list, not a title */
+var ep = s.match(EP_RE);
+var isEp = !!ep;
+/* 第17集完 / 第六章其實… are mentions inside prose, not titles:
+   a real title has punctuation, a bracket or a space after 集/章 */
+if (isEp){
+var after = s.charAt(ep.index + ep[0].length);
+if (after && !/[:：【\s\-—–（(\[「]/.test(after)) isEp = false;
+/* 我還找不到第四集 is a sentence: a title prefix before 第X集 is a
+   book title or series label, separated or carrying 番外/主題名稱 */
+if (ep.index > 0){
+var prefix = s.slice(0, ep.index);
+if (!/[\s，、：:\-—–]$/.test(prefix) && !/(番外|翻外|主題名稱|作品名稱|平行宇宙)/.test(prefix)) isEp = false;
+}
+}
+/* 番外短篇是婷婷… is prose; a title has 番外短篇1 / 番外小瑄篇 第X集 */
+var extraM = s.match(/(番外|翻外)(短篇|小瑄篇|婷婷篇|篇)?\s*([0-9０-９]|第|【|[:：.．])/);
+var isExtra = !!extraM && extraM.index <= 20;
+var isParallel = /平行宇宙篇\s*[0-9０-９]/.test(s);
+var isParen = /^[（(][一二三四五六七八九十0-9０-９]+[）)]/.test(s) && /(字數|作者)/.test(s);
+var isParenNum = /[（(][0-9０-９]{1,3}[）)]/.test(s) && s.length <= 56 && /(【|字數|[-—])/.test(s);
+var isSpecial = /^(序章|楔子|序言|尾聲|終章)([:：\s【]|$)/.test(s) && s.length <= 40;
+var isBracket = /【[^】]{2,32}】\s*$/.test(s) && /(集|篇|短篇)/.test(s);
+if (!(isEp || isExtra || isParallel || isParen || isParenNum || isSpecial || isBracket)) return null;
+var t = s.replace(/(字數|作者名稱?)\s*[:：].*$/,"").trim();
+t = t.replace(/^(主題名稱|作品名稱)\s*[:：]\s*/,"");
+/* drop the repeated book-title prefix: 書名 第20集【…】 -> 第20集【…】,
+   書名 番外小瑄篇 第4集 … -> 番外小瑄篇 第4集 … */
+var m = t.match(/(番外|翻外|平行宇宙篇)/);
+if (m && m.index > 0) t = t.slice(m.index);
+else {
+var e = t.match(EP_RE) || t.match(/[（(][0-9０-９]{1,3}[）)]/);
+if (e && e.index > 6) t = t.slice(e.index);
+}
+t = t.replace(/\s+/g," ").trim();
+return t.length >= 2 ? t : null;
+}
+function isMetaLine(s){
+return /^(主題名稱|作品名稱|作者名稱?|字數|伊莉首發|依莉首發|首發日期|發行日期|微修改|微更新紀錄|桃紅色字體)/.test(s)
+|| /^(作者|字數)\s*[:：]/.test(s)
+|| /^春滿[^:：]{0,8}(首發|改版)/.test(s)
+|| /^補充內容\s*(\[|\(|（)/.test(s);
+}
+function linesChars(lines){
+var n = 0;
+lines.forEach(function(l){ n += l.length; });
+return n;
+}
+/* Split one post into segments at episode headings. The first
+   heading is searched in the top lines; deeper headings only
+   split after a long stretch and must be strong (【…】/字數),
+   unless the whole book arrived as one pasted block. */
+function segmentBlock(lines, single){
+var segments = [];
+var headIdx = -1, headTitle = null;
+var limit = Math.min(15, lines.length);
+for (var i = 0; i < limit; i++){
+var t = headingTitle(lines[i]);
+if (t){ headIdx = i; headTitle = t; break; }
+}
+var start = 0;
+var segTitle = null;
+var segLines = [];
+if (headIdx >= 0){
+segTitle = headTitle;
+/* preface lines before the heading belong to this episode;
+   meta lines and the heading itself do not */
+for (var j = 0; j < headIdx; j++){
+if (!isMetaLine(lines[j])) segLines.push(lines[j]);
+}
+start = headIdx + 1;
+}
+var sinceSplit = linesChars(segLines);
+var seenBody = false;
+for (var k = start; k < lines.length; k++){
+var line = lines[k];
+/* meta / duplicate heading lines right after the heading,
+   before the body starts */
+if (!seenBody && headIdx >= 0 && k - headIdx <= 8 && (isMetaLine(line) || headingTitle(line))) continue;
+if (line.length > 200) seenBody = true;
+var deep = null;
+if (sinceSplit >= 2500){
+var dt = headingTitle(line);
+if (dt && single) deep = dt;
+else if (dt){
+/* In a multi-post thread, announcement/index entries also
+   look like episode titles. A real episode start carries
+   字數 on the line or meta/前言/本文開始 right after it. */
+var strong = /字數/.test(line);
+for (var q = k + 1; !strong && q < Math.min(k + 7, lines.length); q++){
+if (isMetaLine(lines[q]) || /^(前言|本文開始)/.test(lines[q])) strong = true;
+}
+/* an index entry sits right under its 更新公告 line */
+for (var r = Math.max(0, k - 4); r < k; r++){
+if (/更新公告|公告[:：]\s*$/.test(lines[r])) strong = false;
+}
+if (strong) deep = dt;
+}
+}
+if (deep){
+segments.push({ title: segTitle, lines: segLines });
+segTitle = deep;
+segLines = [];
+sinceSplit = 0;
+continue;
+}
+segLines.push(line);
+sinceSplit += line.length;
+}
+segments.push({ title: segTitle, lines: segLines });
+return segments;
+}
+function hasEpisodeStartSignal(lines){
+var limit = Math.min(35, lines.length);
+for (var i = 0; i < limit; i++){
+if (isMetaLine(lines[i]) || /^(前言|本文開始)/.test(lines[i])) return true;
+}
+return false;
+}
+
+/* ---- chapter title normalization ----
+   Authors number episodes inconsistently in one thread:
+   第一集, (二)標題, 第7集【標題】, (26)標題, 番外短篇1.
+   Unify every title to 第N集：標題 (Arabic numerals, one
+   separator), keeping meaningful prefixes （番外小瑄篇 第4集：…).
+   Applied when a book is split, again in makeBook with the
+   book title known (to drop a repeated title prefix), and
+   once on load so books already on the shelf are fixed
+   without re-importing. Idempotent. */
+var CN_NUM = "[零〇一二三四五六七八九十百千萬兩]+";
+var NUM_TOKEN = "(?:[0-9]+|" + CN_NUM + ")";
+function cnToNum(s){
+var digits = { "零":0, "〇":0, "一":1, "二":2, "兩":2, "三":3, "四":4, "五":5, "六":6, "七":7, "八":8, "九":9 };
+var units = { "十":10, "百":100, "千":1000, "萬":10000 };
+var total = 0, section = 0, num = 0;
+for (var i = 0; i < s.length; i++){
+var c = s.charAt(i);
+if (c in digits){ num = digits[c]; }
+else if (c in units){
+var u = units[c];
+if (u === 10000){ section = (section + num) * u; total += section; section = 0; num = 0; }
+else { if (num === 0) num = 1; section += num * u; num = 0; }
+}
+}
+return total + section + num;
+}
+function parseNumToken(s){
+if (/^[0-9]+$/.test(s)) return parseInt(s, 10);
+return cnToNum(s);
+}
+function cleanSubtitle(s){
+s = String(s || "").trim();
+s = s.replace(/(字數|作者名稱?)\s*[:：].*$/, "").trim();
+s = s.replace(/^[:：、，,．.\-—–・\s]+/, "").trim();
+/* 【標題】/「標題」 wrapping the subtitle -> 標題 */
+var m = s.match(/^[【「『\[]([^】」』\]]+)[】」』\]]\s*(.*)$/);
+if (m) s = (m[1] + (m[2] ? " " + m[2].trim() : "")).trim();
+s = s.replace(/^[（(]([^）)]+)[）)]$/, "$1").trim();
+s = s.replace(/。$/, "").trim();
+return s;
+}
+function joinChapterTitle(prefix, n, unit, subtitle){
+var sub = cleanSubtitle(subtitle);
+var head = (prefix ? prefix.trim() + " " : "") + "第" + n + unit;
+return sub ? head + "：" + sub : head;
+}
+function normalizeChapterTitle(title, defaultUnit, bookTitle){
+var s = String(title || "").replace(/\s+/g, " ").trim();
+s = s.replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+if (!s) return s;
+if (/^(公告與目錄|作者公告與回覆|全文|開頭)$/.test(s)) return s;
+if (bookTitle && s.indexOf(bookTitle) === 0){
+var rest = s.slice(bookTitle.length).replace(/^[\s:：\-—–・]+/, "");
+if (rest) s = rest;
+}
+var m;
+/* 番外小瑄篇 第4集 … / 平行宇宙 第3篇 … */
+m = s.match(new RegExp("^(番外[^第]{0,8}|翻外[^第]{0,8}|平行宇宙篇?)\\s*第\\s*(" + NUM_TOKEN + ")\\s*([集章回節卷話篇])\\s*(.*)$"));
+if (m) return joinChapterTitle(m[1], parseNumToken(m[2]), m[3], m[4]);
+/* 第7集【標題】 / 第一集 / 小瑄 第2集 標題 (repeated book-title prefix dropped) */
+m = s.match(new RegExp("^(?:(.{1,24}?)\\s+)?第\\s*(" + NUM_TOKEN + ")\\s*([集章回節卷話篇])\\s*(.*)$"));
+if (m){
+var prefix = (m[1] || "").trim();
+if (prefix && (/主題名稱|作品名稱/.test(prefix) ||
+(bookTitle && bookTitle.indexOf(prefix) >= 0))) prefix = "";
+return joinChapterTitle(prefix, parseNumToken(m[2]), m[3], m[4]);
+}
+/* 第7 標題 (unit missing) */
+m = s.match(new RegExp("^第\\s*(" + NUM_TOKEN + ")\\s*[:：、\\-—–・\\s]\\s*(.+)$"));
+if (m) return joinChapterTitle("", parseNumToken(m[1]), defaultUnit, m[2]);
+/* (二)標題 / (26)標題 / 番外短篇(二)標題 */
+m = s.match(new RegExp("^(番外[^（(]{0,8}|翻外[^（(]{0,8})?\\s*[（(]\\s*(" + NUM_TOKEN + ")\\s*[）)]\\s*(.*)$"));
+if (m){
+var pfx = (m[1] || "").trim();
+var unit = pfx ? "篇" : defaultUnit;
+return joinChapterTitle(pfx, parseNumToken(m[2]), unit, m[3]);
+}
+/* 番外短篇1 / 平行宇宙篇3 / 番外1 */
+m = s.match(new RegExp("^(番外短篇|番外篇|番外|翻外|平行宇宙篇|平行宇宙)\\s*(" + NUM_TOKEN + ")\\s*(.*)$"));
+if (m){
+var p2 = m[1];
+if (p2 === "平行宇宙篇") p2 = "平行宇宙";
+if (p2 === "番外篇") p2 = "番外";
+return joinChapterTitle(p2, parseNumToken(m[2]), "篇", m[3]);
+}
+/* 7、標題 / 二、標題 (but not dates like 2026.07.19…) */
+m = s.match(new RegExp("^(" + NUM_TOKEN + ")\\s*[、．.:：]\\s*(.+)$"));
+if (m){
+var n = parseNumToken(m[1]);
+if (n > 0 && n <= 999 && !/^[0-9]/.test(m[2]))
+return joinChapterTitle("", n, defaultUnit, m[2]);
+}
+/* 序章-標題 / 楔子：標題 / 番外：標題 */
+m = s.match(/^(序章|楔子|序言|尾聲|終章|番外|翻外)\s*[:：\-—–・\s]\s*(.+)$/);
+if (m){
+var sub = cleanSubtitle(m[2]);
+return sub ? m[1] + "：" + sub : m[1];
+}
+return s;
+}
+function normalizeChapterTitles(chapters, bookTitle){
+if (!Array.isArray(chapters) || !chapters.length) return chapters;
+/* unit for titles that carry no unit of their own, e.g. (二):
+   whichever unit the rest of the book mostly uses */
+var counts = {}, best = "集", bestN = 0;
+chapters.forEach(function(c){
+var mm = String(c.title || "").match(new RegExp("第\\s*" + NUM_TOKEN + "\\s*([集章回話卷])"));
+if (mm){
+counts[mm[1]] = (counts[mm[1]] || 0) + 1;
+if (counts[mm[1]] > bestN){ bestN = counts[mm[1]]; best = mm[1]; }
+}
+});
+chapters.forEach(function(c){
+c.title = normalizeChapterTitle(c.title, best, bookTitle || "");
+});
+return chapters;
+}
+
+/* blocks: array of raw text blocks (one per forum post, or one big paste).
+Returns chapters [{title, paras[]}]. */
+function splitChapters(blocks){
+var prepared = (blocks || []).map(cleanLines).filter(function(l){ return l.length; });
+if (!prepared.length) return [];
+var single = prepared.length === 1;
+var infos = prepared.map(function(lines){
+var chars = linesChars(lines);
+var head = null;
+var limit = Math.min(15, lines.length);
+for (var i = 0; i < limit; i++){
+if (headingTitle(lines[i])){ head = lines[i]; break; }
+}
+var quoteHead = /^\S{1,30}\s+發表於/.test(lines[0]);
+var story = single || chars >= 1500 || !!head;
+if (quoteHead && chars < 1500) story = false;
+return { lines: lines, chars: chars, story: story };
+});
+var totalChars = 0, storyChars = 0;
+infos.forEach(function(info){
+totalChars += info.chars;
+if (info.story) storyChars += info.chars;
+});
+/* A novel whose chapters are all short posts: the note filter
+   would gut the book, so every post stands as its own chapter. */
+var shortChapterMode = !single && totalChars > 0 && storyChars < totalChars * 0.6;
+if (shortChapterMode) infos.forEach(function(info){ info.story = true; });
+
+var chapters = [];
+var notes = [];
+var current = null;
+function pushChapter(title){
+current = { title: title, paras: [] };
+chapters.push(current);
+return current;
+}
+infos.forEach(function(info){
+if (!info.story){ notes.push(info.lines); return; }
+var segments = segmentBlock(info.lines, single);
+segments.forEach(function(seg, segIdx){
+if (!seg.lines.length && !seg.title) return;
+if (seg.title){
+pushChapter(seg.title);
+current.paras = current.paras.concat(seg.lines);
+return;
+}
+if (!current){
+var first = seg.lines[0] || "";
+var title = "開頭";
+if (seg.lines.some(function(l){ return /更新公告|完結公告/.test(l); })) title = "公告與目錄";
+else if (first.length <= 30) title = first;
+pushChapter(title);
+current.paras = current.paras.concat(seg.lines);
+return;
+}
+/* No heading: a new episode only when the post carries
+   episode-start signals (or short-chapter mode); otherwise it
+   continues the previous episode. */
+var newEpisode = shortChapterMode
+|| (segIdx === 0 && info.chars >= 3000 && hasEpisodeStartSignal(info.lines));
+if (newEpisode){
+var t2 = (seg.lines[0] && seg.lines[0].length <= 30 && !isMetaLine(seg.lines[0]))
+? seg.lines[0] : ("第 " + (chapters.length + 1) + " 節");
+pushChapter(t2);
+current.paras = current.paras.concat(seg.lines);
+} else {
+current.paras = current.paras.concat(seg.lines);
+}
+});
+});
+if (notes.length){
+var paras = [];
+notes.forEach(function(lines, idx){
+if (idx) paras.push("・ ・ ・");
+paras = paras.concat(lines);
+});
+chapters.push({ title: "作者公告與回覆", paras: paras });
+}
+var kept = chapters.filter(function(c){ return c.paras.join("").length >= 20; });
+if (!kept.length) kept = chapters.filter(function(c){ return c.paras.length; });
+if (kept.length === 1 && kept[0].title === "開頭") kept[0].title = "全文";
+return normalizeChapterTitles(kept, "");
+}
+
+/* Books already on the shelf get their chapter titles unified
+   in place, so the user does not have to re-import to fix
+   第一集 / (二) / 第7集 style inconsistency. */
+(function migrateChapterTitles(){
+var changed = false;
+books.forEach(function(b){
+if (!b || !Array.isArray(b.chapters)) return;
+var before = b.chapters.map(function(c){ return c.title; }).join("\n");
+normalizeChapterTitles(b.chapters, b.title || "");
+var after = b.chapters.map(function(c){ return c.title; }).join("\n");
+if (after !== before) changed = true;
+});
+if (changed) saveBooks();
+})();
+
+/* ================= Discuz (EYNY) extraction ================= */
+function nodeToText(node){
+var clone = node.cloneNode(true);
+clone.querySelectorAll("script,style,iframe,object,embed,form,button,.pstatus,.modact,.ignore_js_op,.attach_nopermission").forEach(function(el){ el.remove();});
+clone.querySelectorAll("br").forEach(function(br){ br.replaceWith("\n");});
+clone.querySelectorAll("p,div,li,tr,h1,h2,h3,h4,blockquote").forEach(function(el){
+el.appendChild(document.createTextNode("\n"));
+});
+clone.querySelectorAll("img").forEach(function(img){ img.remove();});
+return clone.textContent || "";
+}
+var LOGIN_HINT_RE = /(您需要先登入|需要登入後|登入後才能|登入後查看|請先登入|本帖隱藏的內容需要|回覆後可見|回復後可見)/;
+function parseThreadDoc(doc){
+var titleEl = doc.querySelector("#thread_subject") || doc.querySelector("h1.ts") || doc.querySelector("h1");
+var title = titleEl? titleEl.textContent.trim(): "";
+if (!title && doc.title){
+title = doc.title.replace(/\s*[-|_]\s*伊莉.*$/,"").replace(/\s*[-|_]\s*EYNY.*$/i,"").trim();
+}
+var postEls = Array.prototype.slice.call(
+doc.querySelectorAll("#postlist > div[id^='post_'], #postlist.plhin, div[id^='post_'].plhin")
+);
+if (!postEls.length){
+postEls = Array.prototype.slice.call(doc.querySelectorAll(".t_f")).map(function(tf){
+return tf.closest("div[id^='post_'], table,.plhin") || tf;
+});
+}
+var posts = [];
+postEls.forEach(function(el){
+var contentEl = el.querySelector? (el.querySelector(".t_f") || el.querySelector(".t_fsz") || el.querySelector(".message")): null;
+if (!contentEl && el.classList && el.classList.contains("t_f")) contentEl = el;
+if (!contentEl) return;
+/* a.xw1 is the author link itself in Discuz; the first .authi link
+   can be an empty avatar link, which used to blank the author and
+   get the post filtered out as "not the OP" */
+var author = "";
+if (el.querySelectorAll){
+var links = el.querySelectorAll("a.xw1,.authi a,.pls a[href*='space-uid']");
+for (var li = 0; li < links.length; li++){
+var name = links[li].textContent.trim();
+if (name){ author = name; break; }
+}
+}
+var text = nodeToText(contentEl);
+if (text.replace(/\s/g,"").length < 10) return;
+posts.push({ author: author, text: text});
+});
+/* The OP is whoever wrote the most text, not whoever happens to be
+   first on the page the user started from. Keep every OP post,
+   short ones included — the old >=120-char filter silently dropped
+   floors; splitChapters now sorts chat replies into an appendix. */
+var totals = {}, op = "", best = -1;
+posts.forEach(function(p){
+if (!p.author) return;
+totals[p.author] = (totals[p.author] || 0) + p.text.length;
+if (totals[p.author] > best){ best = totals[p.author]; op = p.author; }
+});
+var chosen = op? posts.filter(function(p){ return p.author === op;}): posts;
+if (!chosen.length) chosen = posts;
+var seenText = {};
+chosen = chosen.filter(function(p){
+if (seenText[p.text]) return false;
+seenText[p.text] = true;
+return true;
+});
+var allText = chosen.map(function(p){ return p.text;}).join("\n");
+var nextEl = doc.querySelector(".pg a.nxt, a.nxt,.pgs a.nxt");
+return {
+title: title,
+author: op,
+posts: chosen.map(function(p){ return p.text;}),
+loginRequired: LOGIN_HINT_RE.test(allText) && allText.replace(/\s/g,"").length < 600,
+nextUrl: nextEl? nextEl.getAttribute("href"): null
+};
+}
+function makeBook(data){
+var chapters = splitChapters(data.posts || []);
+if (!chapters.length) return null;
+/* second pass with the book title known: drops a repeated
+   book-title prefix from chapter titles （小瑄 第2集 -> 第2集） */
+normalizeChapterTitles(chapters, (data.title || "").trim());
+return {
+id: uid(),
+title: (data.title || "未命名小說").trim() || "未命名小說",
+author: (data.author || "").trim(),
+sourceUrl: data.sourceUrl || "",
+addedAt: Date.now(),
+updatedAt: Date.now(),
+chapters: chapters,
+progress: { chapter: 0, page: 0, scroll: 0, percent: 0, updatedAt: 0}
+};
+}
+function addBook(book, openIt){
+/* same source URL re-imported: replace content, keep progress if plausible */
+var existing = null;
+if (book.sourceUrl){
+existing = books.find(function(b){ return b.sourceUrl && b.sourceUrl === book.sourceUrl;});
+}
+if (existing){
+var keepChapter = Math.min(existing.progress.chapter || 0, book.chapters.length - 1);
+existing.title = book.title;
+existing.author = book.author || existing.author;
+existing.chapters = book.chapters;
+existing.updatedAt = Date.now();
+existing.progress.chapter = keepChapter;
+saveBooks(); renderHome();
+toast("已更新《" + book.title + "》，共 " + book.chapters.length + " 章");
+if (openIt) openReader(existing.id);
+return existing;
+}
+books.unshift(book);
+saveBooks(); renderHome();
+toast("《" + book.title + "》已放上書架，共 " + book.chapters.length + " 章");
+if (openIt) openReader(book.id);
+return book;
+}
+</script>
+
+<script>
+"use strict";
+/* ================= home rendering ================= */
+var SPINE_COLORS = [
+  "linear-gradient(160deg,#22443e,#142e2a)",
+  "linear-gradient(160deg,#5d2f3a,#3d1d26)",
+  "linear-gradient(160deg,#2e4057,#1c2a3c)",
+  "linear-gradient(160deg,#6b4a2a,#47301a)",
+  "linear-gradient(160deg,#3c4a2e,#26331c)",
+  "linear-gradient(160deg,#4a3560,#2f2140)",
+  "linear-gradient(160deg,#7a3b2a,#52261a)",
+  "linear-gradient(160deg,#27555e,#173840)"
+];
+function spineColor(book){
+  var h = 0, s = book.title + book.id;
+  for (var i=0;i<s.length;i++) h = (h*31 + s.charCodeAt(i)) >>> 0;
+  return SPINE_COLORS[h % SPINE_COLORS.length];
+}
+function renderHome(){
+  /* continue reading */
+  var box = $("continueBox");
+  var recent = books.filter(function(b){ return b.progress && b.progress.updatedAt; })
+    .sort(function(a,b){ return b.progress.updatedAt - a.progress.updatedAt; })[0];
+  if (recent){
+    var pct = Math.round((recent.progress.percent || 0) * 100);
+    var ch = recent.chapters[Math.min(recent.progress.chapter || 0, recent.chapters.length-1)];
+    box.innerHTML =
+      '<div class="continue">' +
+        '<div class="meta">' +
+          '<div class="kicker">繼續閱讀</div>' +
+          '<h2>' + esc(recent.title) + '</h2>' +
+          '<div class="sub">讀到「' + esc(ch ? ch.title : "") + '」・全書 ' + pct + '%</div>' +
+          '<div class="progress-track"><div class="progress-fill" style="width:' + pct + '%"></div></div>' +
+        '</div>' +
+        '<button class="btn" type="button" data-open="' + recent.id + '">接著看</button>' +
+      '</div>';
+  } else {
+    box.innerHTML = "";
+  }
+  /* shelf */
+  var shelf = $("shelf");
+  $("shelfCount").textContent = books.length ? ("共 " + books.length + " 本") : "";
+  if (!books.length){
+    shelf.innerHTML =
+      '<div class="empty"><span class="big">書架還是空的</span><br>' +
+      '用上面的書籤小工具，從 EYNY 文章頁把小說抓進來，<br>或先載入示範短篇，試試閱讀介面。</div>';
+    return;
+  }
+  shelf.innerHTML = books.map(function(b){
+    var pct = Math.round(((b.progress && b.progress.percent) || 0) * 100);
+    return '<div class="book">' +
+      '<button class="spine" type="button" data-open="' + b.id + '" style="background:' + spineColor(b) + '" aria-label="閱讀《' + esc(b.title) + '》">' +
+        (pct > 0 ? '<span class="pct">' + pct + '%</span>' : '') +
+        '<span class="btitle">' + esc(b.title) + '</span>' +
+        '<span class="stitch"></span>' +
+        (b.author ? '<span class="bauthor">' + esc(b.author) + '</span>' : '') +
+      '</button>' +
+      '<div class="bmeta"><span class="t">' + esc(b.title) + '</span>' +
+        b.chapters.length + ' 章・' + fmtChars(charCount(b)) + '</div>' +
+      '<button class="del" type="button" data-del="' + b.id + '">移除</button>' +
+    '</div>';
+  }).join("");
+}
+document.addEventListener("click", function(e){
+  var openBtn = e.target.closest("[data-open]");
+  if (openBtn){ openReader(openBtn.getAttribute("data-open")); return; }
+  var delBtn = e.target.closest("[data-del]");
+  if (delBtn){
+    var id = delBtn.getAttribute("data-del");
+    var book = books.find(function(b){ return b.id === id; });
+    if (!book) return;
+    confirmModal("移除這本書？", "《" + book.title + "》和它的閱讀進度會從書架刪除，無法復原。", "移除")
+      .then(function(yes){
+        if (!yes) return;
+        books = books.filter(function(b){ return b.id !== id; });
+        saveBooks(); renderHome();
+        toast("已移除《" + book.title + "》");
+      });
+  }
+});
+
+/* tabs */
+document.querySelectorAll(".tab").forEach(function(tab){
+  tab.addEventListener("click", function(){
+    document.querySelectorAll(".tab").forEach(function(t){
+      t.setAttribute("aria-selected", t === tab ? "true" : "false");
+      $(t.getAttribute("data-pane")).hidden = t !== tab;
+    });
+  });
+});
+function switchTab(paneId){
+  document.querySelectorAll(".tab").forEach(function(t){
+    var on = t.getAttribute("data-pane") === paneId;
+    t.setAttribute("aria-selected", on ? "true" : "false");
+    $(t.getAttribute("data-pane")).hidden = !on;
+  });
+}
+function setStatus(id, msg, kind){
+  var el = $(id);
+  el.textContent = msg;
+  el.className = "status show " + (kind || "");
+}
+
+/* ================= import: paste ================= */
+function importFromPayload(payload){
+  if (!payload || !Array.isArray(payload.posts) || !payload.posts.length) return false;
+  var book = makeBook(payload);
+  if (!book) return false;
+  addBook(book, true);
+  if (payload.note) setTimeout(function(){ toast(payload.note); }, 700);
+  return true;
+}
+$("importPasteBtn").addEventListener("click", function(){
+  var raw = $("pasteText").value.trim();
+  if (!raw){ setStatus("pasteStatus", "先貼上內容再匯入。", "err"); return; }
+  /* bookmarklet fallback payload */
+  if (raw.charAt(0) === "{"){
+    try {
+      var payload = JSON.parse(raw);
+      if (payload && payload.type === "eyny-reader-import" && importFromPayload(payload)){
+        $("pasteText").value = "";
+        return;
+      }
+    } catch(e){ /* fall through to plain text */ }
+  }
+  var title = $("pasteTitle").value.trim();
+  if (!title){
+    var firstLine = cleanLines(raw)[0] || "";
+    title = (firstLine.length <= 40 && !CHAPTER_RE.test(firstLine)) ? firstLine : "未命名小說";
+  }
+  var book = makeBook({ title: title, author: "", sourceUrl: "", posts: [raw] });
+  if (!book){ setStatus("pasteStatus", "這段內容太短，沒辦法切成章節。", "err"); return; }
+  $("pasteText").value = ""; $("pasteTitle").value = "";
+  addBook(book, true);
+});
+/* Shared by the big button at the top of the home view and the
+   one in the paste tab. The bookmarklet payload imports in one
+   tap; plain text goes to the paste box for a quick check first;
+   a denied clipboard read lands the user on that same box with
+   manual-paste instructions instead of a dead end. */
+function clipboardFallback(statusId, msg){
+  if (statusId !== "pasteStatus") setStatus(statusId, msg, "err");
+  switchTab("pane-paste");
+  setStatus("pasteStatus", msg + "請長按上面的輸入框，選「貼上」，再按「匯入並閱讀」。", "err");
+  $("pasteText").scrollIntoView({ block: "center" });
+}
+function importFromClipboard(statusId){
+  if (!navigator.clipboard || !navigator.clipboard.readText){
+    clipboardFallback(statusId, "這個瀏覽器不支援一鍵讀剪貼簿。");
+    return;
+  }
+  navigator.clipboard.readText().then(function(text){
+    if (!text || !text.trim()){
+      setStatus(statusId, "剪貼簿是空的——先在 EYNY 文章頁執行「擷取小說」書籤，按「複製並前往閱讀器」，回來再按這顆按鈕。", "err");
+      return;
+    }
+    /* bookmarklet payload: import in one tap, no second button */
+    var trimmed = text.trim();
+    if (trimmed.charAt(0) === "{"){
+      try {
+        var payload = JSON.parse(trimmed);
+        if (payload && payload.type === "eyny-reader-import" && importFromPayload(payload)){
+          $("clipImportBox").classList.remove("arrived");
+          $("clipImportStatus").className = "status";
+          $("pasteStatus").className = "status";
+          return;
+        }
+      } catch(e){ /* fall through to plain text */ }
+    }
+    $("pasteText").value = text;
+    switchTab("pane-paste");
+    setStatus("pasteStatus", "剪貼簿裡是一般文字，已貼上 " + text.length + " 字，確認沒問題後按「匯入並閱讀」即可。", "ok");
+    $("pasteText").scrollIntoView({ block: "center" });
+  }).catch(function(){
+    clipboardFallback(statusId, "讀不到剪貼簿（瀏覽器需要你授權，或剛才沒允許貼上）。");
+  });
+}
+$("clipImportBtn").addEventListener("click", function(){
+  importFromClipboard("clipImportStatus");
+});
+$("clipboardBtn").addEventListener("click", function(){
+  importFromClipboard("pasteStatus");
+});
+
+/* ================= import: paste URL -> open article =================
+   EYNY blocks cross-site fetching (403) and login-only content is
+   unreachable from here, so this tab only opens the article page;
+   extraction happens there via the bookmarklet. */
+function normalizeUrl(u){
+  u = (u || "").trim();
+  if (!u) return "";
+  if (!/^https?:\/\//i.test(u)) u = "https://" + u;
+  return u;
+}
+$("openUrlBtn").addEventListener("click", function(){
+  var url = normalizeUrl($("urlInput").value);
+  if (!url){ setStatus("urlStatus", "先貼上 EYNY 文章網址。", "err"); return; }
+  var host = "";
+  try { host = new URL(url).hostname; } catch(e){}
+  if (!/(^|\.)eyny\.com$/i.test(host)){
+    setStatus("urlStatus", "這看起來不是 EYNY 的網址（網域要是 eyny.com）。", "err"); return;
+  }
+  setStatus("urlStatus", "已在新分頁打開文章。切換過去、確認已登入且內容看得到，再點網址列輸入「擷取小說」執行書籤。", "ok");
+  window.open(url, "_blank");
+});
+$("urlInput").addEventListener("keydown", function(e){
+  if (e.key === "Enter") $("openUrlBtn").click();
+});
+</script>
+
+<script>
+"use strict";
+/* ================= bookmarklet (self-contained) =================
+   History of failures, all silent or misleading:
+   1. Raw code containing "#17302c": in a javascript: URL, "#"
+      starts the fragment, so Chrome truncated the script there.
+   2. Short loader fetching data:application/javascript;base64,LyogRVlOWSDlsI/oqqrplrHoroDlmagg4oCUIOaTt+WPluW3peWFtwrnlLHmm7jnsaTlsI/lt6XlhbfovInlhaXvvIzlnKjkvb/nlKjogIXlt7LnmbvlhaXnmoQgRVlOWSDmlofnq6DpoIHpnaLoo6Hln7fooYzvvJoK5ZCM5rqQ6YCQ6aCB5oqT5Y+W5qiT5Li75q2j5paH77yM6Lez6YGO55WZ6KiA6IiH5YG06YKK5qyE77yM55u05o6l5oqK5Y6f6aCB6K6K5oiQ5Lm+5reo55qE6Zax6K6A5LuL6Z2i44CCCuW4s+iZn+OAgeWvhueivOiIhyBDb29raWUg6YO95LiN5pyD6Zui6ZaL6YCZ5YCL54CP6Ka95Zmo44CCICovCihmdW5jdGlvbiAoKSB7CiJ1c2Ugc3RyaWN0IjsKd2luZG93Ll9fZXlueUV4dHJhY3RMb2FkZWQgPSBEYXRlLm5vdygpOwp2YXIgX19leW55TG9hZEJhbm5lciA9IGRvY3VtZW50LmdldEVsZW1lbnRCeUlkKCJleW55Qm1Mb2FkIik7CmlmIChfX2V5bnlMb2FkQmFubmVyICYmIF9fZXlueUxvYWRCYW5uZXIucGFyZW50Tm9kZSkgX19leW55TG9hZEJhbm5lci5wYXJlbnROb2RlLnJlbW92ZUNoaWxkKF9fZXlueUxvYWRCYW5uZXIpOwoKLyogLS0tLS0tLS0tLSDntJTmloflrZfomZXnkIbvvIjoiIfplrHoroDlmajkuLvpoIHlhbHnlKjlkIzkuIDlpZfopo/liYfvvIkgLS0tLS0tLS0tLSAqLwp2YXIgTk9JU0VfUEFUVEVSTlMgPSBbCi9e5pys5biW5pyA5b6M55SxLirnt6jovK8uKiQvLAovXuacrOW4lumaseiXj+eahOWFp+WuuS4qJC8sCi9e55m86KGo5pa8XHMuKiQvLAovXijlm57opoZ85byV55SofOaUr+aMgXzlj43lsI185pS26JePfOWIhuS6q3zoiInloLF86YGT5YW3fOipleWIhnzlj6rnnIvoqbLkvZzogIV85Y+q55yL5aSn5ZyWfOmWseiugOaooeW8jykkLywKL15cdTMwMTA/XHU0ZjBhXHU4Mzg5XHU4YTBlXHU4YWQ2XHU1MzQwXHUzMDExPy4qJC8sCi9ed3d3XC5leW55XC5jb20uKiQvaSwKL15odHRwcz86XC9cL1xTKmV5bnlcLmNvbVxTKiQvaSwKL15cZCtccyojJC8sCi9e5rKZ55m8JHxe5p2/5YezJHxe5Zyw5p2/JC8sCi9e6ZmE5Lu2WzrvvJpdLiokLywKL17kuIvovInpmYTku7YuKiQvLAovXijkuIrkuIDnq6B85LiL5LiA56ugfOi/lOWbnuebrumMhHzliqDlhaXmm7jnsaR85o6o6Jam5pys5pu4KSQvLAovXj17Myx9JHxeLXszLH0kfF5cKnszLH0kfF5+ezMsfSQvCl07CmZ1bmN0aW9uIGNsZWFuTGluZXModGV4dCkgewp2YXIgb3V0ID0gW107ClN0cmluZyh0ZXh0IHx8ICIiKS5yZXBsYWNlKC9cclxuPy9nLCAiXG4iKS5zcGxpdCgiXG4iKS5mb3JFYWNoKGZ1bmN0aW9uIChsaW5lKSB7CnZhciBzID0gbGluZS5yZXBsYWNlKC9bXHUwMGEwXHUzMDAwXS9nLCAiICIpLnRyaW0oKTsKaWYgKCFzKSByZXR1cm47CmZvciAodmFyIGkgPSAwOyBpIDwgTk9JU0VfUEFUVEVSTlMubGVuZ3RoOyBpKyspIHsKaWYgKE5PSVNFX1BBVFRFUk5TW2ldLnRlc3QocykpIHJldHVybjsKfQpvdXQucHVzaChzKTsKfSk7CnJldHVybiBvdXQ7Cn0KdmFyIENIQVBURVJfUkUgPSAvXijnrKxccypbMC0577yQLe+8membtuOAh+S4gOS6jOS4ieWbm+S6lOWFreS4g+WFq+S5neWNgeeZvuWNg+iQrOWFqV0rXHMqW+eroOWbnuevgOWNt+mDqOevh+mbhuipsV1bXlxuXXswLDQyfXzluo/nq6BbXlxuXXswLDMwfXzmpZTlrZBbXlxuXXswLDMwfXzluo/oqIBbXlxuXXswLDMwfXzliY3oqIBbXlxuXXswLDMwfXzlsL7ogbJbXlxuXXswLDMwfXzntYLnq6BbXlxuXXswLDMwfXzlvozoqJhbXlxuXXswLDMwfXznlarlpJZbXlxuXXswLDM2fXxcdTMwMTBbXlxuXHUzMDExXXsxLDMwfVx1MzAxMSkkLzsKCmZ1bmN0aW9uIHNwbGl0Q2hhcHRlcnMoYmxvY2tzKSB7CnZhciBjaGFwdGVycyA9IFtdOwp2YXIgY3VycmVudCA9IG51bGw7CmZ1bmN0aW9uIHB1c2hDaGFwdGVyKHRpdGxlKSB7CmN1cnJlbnQgPSB7IHRpdGxlOiB0aXRsZSwgcGFyYXM6IFtdfTsKY2hhcHRlcnMucHVzaChjdXJyZW50KTsKfQpibG9ja3MuZm9yRWFjaChmdW5jdGlvbiAoYmxvY2spIHsKdmFyIGxpbmVzID0gY2xlYW5MaW5lcyhibG9jayk7CnZhciBibG9ja1N0YXJ0Q2hhcHRlciA9IG51bGw7CmxpbmVzLmZvckVhY2goZnVuY3Rpb24gKGxpbmUpIHsKaWYgKENIQVBURVJfUkUudGVzdChsaW5lKSAmJiBsaW5lLmxlbmd0aCA8PSA0OCkgewpwdXNoQ2hhcHRlcihsaW5lLnJlcGxhY2UoL1xzKy9nLCAiICIpKTsKaWYgKCFibG9ja1N0YXJ0Q2hhcHRlcikgYmxvY2tTdGFydENoYXB0ZXIgPSBjdXJyZW50OwpyZXR1cm47Cn0KaWYgKCFjdXJyZW50KSBwdXNoQ2hhcHRlcigi6ZaL6aCtIik7CmN1cnJlbnQucGFyYXMucHVzaChsaW5lKTsKfSk7CmlmICghYmxvY2tTdGFydENoYXB0ZXIgJiYgbGluZXMubGVuZ3RoKSB7CnZhciBqb2luZWQgPSBsaW5lcy5qb2luKCIiKS5sZW5ndGg7CmlmIChqb2luZWQgPj0gMzAwICYmIGN1cnJlbnQgJiYgY3VycmVudC5wYXJhcy5sZW5ndGggPj0gbGluZXMubGVuZ3RoKSB7CnZhciBtb3ZlZCA9IGN1cnJlbnQucGFyYXMuc3BsaWNlKGN1cnJlbnQucGFyYXMubGVuZ3RoIC0gbGluZXMubGVuZ3RoLCBsaW5lcy5sZW5ndGgpOwp2YXIgdGl0bGUgPSAobGluZXNbMF0ubGVuZ3RoIDw9IDMwKT8gbGluZXNbMF06ICgi56ysICIgKyAoY2hhcHRlcnMubGVuZ3RoICsgMSkgKyAiIOevgCIpOwppZiAodGl0bGUgPT09IGxpbmVzWzBdKSBtb3ZlZCA9IG1vdmVkLnNsaWNlKDEpOwpjaGFwdGVycy5wdXNoKHsgdGl0bGU6IHRpdGxlLCBwYXJhczogbW92ZWR9KTsKY3VycmVudCA9IGNoYXB0ZXJzW2NoYXB0ZXJzLmxlbmd0aCAtIDFdOwp9Cn0KfSk7CnZhciBrZXB0ID0gY2hhcHRlcnMuZmlsdGVyKGZ1bmN0aW9uIChjKSB7IHJldHVybiBjLnBhcmFzLmpvaW4oIiIpLmxlbmd0aCA+PSAyMDt9KTsKaWYgKCFrZXB0Lmxlbmd0aCkga2VwdCA9IGNoYXB0ZXJzLmZpbHRlcihmdW5jdGlvbiAoYykgeyByZXR1cm4gYy5wYXJhcy5sZW5ndGg7fSk7CmlmIChrZXB0Lmxlbmd0aCA9PT0gMSAmJiBrZXB0WzBdLnRpdGxlID09PSAi6ZaL6aCtIikga2VwdFswXS50aXRsZSA9ICLlhajmlociOwpyZXR1cm4ga2VwdDsKfQpmdW5jdGlvbiBlc2MocykgewpyZXR1cm4gU3RyaW5nKHMgPT0gbnVsbD8gIiI6IHMpCi5yZXBsYWNlKC8mL2csICImYW1wOyIpLnJlcGxhY2UoLzwvZywgIiZsdDsiKS5yZXBsYWNlKC8+L2csICImZ3Q7IikKLnJlcGxhY2UoLyIvZywgIiZxdW90OyIpLnJlcGxhY2UoLycvZywgIiYjMzk7Iik7Cn0Kd2luZG93Ll9fZXlueUV4dHJhY3RJbnRlcm5hbHMgPSB7IHNwbGl0Q2hhcHRlcnM6IHNwbGl0Q2hhcHRlcnMsIGNsZWFuTGluZXM6IGNsZWFuTGluZXN9OwoKLyogLS0tLS0tLS0tLSDlt7LlnKjplrHoroDku4vpnaLoo6HvvJrlho3pu57kuIDmrKHlj6rmmK/miorlt6XlhbfliJflj6vlm57kvoYgLS0tLS0tLS0tLSAqLwppZiAod2luZG93Ll9fZXlueVJlYWRlckFjdGl2ZSkgewppZiAod2luZG93Ll9fZXlueVJlYWRlclNob3dCYXJzKSB3aW5kb3cuX19leW55UmVhZGVyU2hvd0JhcnMoKTsKcmV0dXJuOwp9CgovKiAtLS0tLS0tLS0tIOS4jeWcqCBFWU5Z77ya5piO56K65o+Q56S677yM5LiN6KaB6Z2c6buY5aSx5pWXIC0tLS0tLS0tLS0gKi8KaWYgKCEvKF58XC4pZXlueVwuY29tJC9pLnRlc3QobG9jYXRpb24uaG9zdG5hbWUpKSB7CnZhciB3YXJuID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiZGl2Iik7Cndhcm4uc3R5bGUuY3NzVGV4dCA9ICJwb3NpdGlvbjpmaXhlZDtsZWZ0OjUwJTt0b3A6MjRweDt0cmFuc2Zvcm06dHJhbnNsYXRlWCgtNTAlKTt6LWluZGV4OjIxNDc0ODM2NDc7YmFja2dyb3VuZDojOTMzMzFmO2NvbG9yOiNmZGYzZWM7cGFkZGluZzoxNHB4IDIycHg7Ym9yZGVyLXJhZGl1czoxMnB4O2ZvbnQtc2l6ZToxNXB4O2xpbmUtaGVpZ2h0OjEuNztmb250LWZhbWlseTpzYW5zLXNlcmlmO2JveC1zaGFkb3c6MCAxMnB4IDMycHggcmdiYSgwLDAsMCwuMzUpO21heC13aWR0aDo5MHZ3O3RleHQtYWxpZ246Y2VudGVyIjsKd2Fybi50ZXh0Q29udGVudCA9ICLlsI/lt6Xlhbflt7LllZ/li5XvvIzkvYbpgJnkuI3mmK8gRVlOWSDpoIHpnaLjgILoq4vlhYjmiZPplosgRVlOWSDnmoTlsI/oqqrmlofnq6DpoIHvvIzlho3pu57kuIDmrKHmm7jnsaTjgIIiOwpkb2N1bWVudC5ib2R5LmFwcGVuZENoaWxkKHdhcm4pOwpzZXRUaW1lb3V0KGZ1bmN0aW9uICgpIHsgaWYgKHdhcm4ucGFyZW50Tm9kZSkgd2Fybi5wYXJlbnROb2RlLnJlbW92ZUNoaWxkKHdhcm4pO30sIDUwMDApOwpyZXR1cm47Cn0KCnZhciByZWFkZXJVcmwgPSB3aW5kb3cuX19leW55UmVhZGVyVXJsIHx8ICIiOwppZiAoIXJlYWRlclVybCAmJiBkb2N1bWVudC5jdXJyZW50U2NyaXB0ICYmIGRvY3VtZW50LmN1cnJlbnRTY3JpcHQuc3JjKSB7CnJlYWRlclVybCA9IGRvY3VtZW50LmN1cnJlbnRTY3JpcHQuc3JjLnJlcGxhY2UoL2Fzc2V0c1wvZXh0cmFjdFwuanMuKiQvLCAiIik7Cn0KdmFyIHJlYWRlck9yaWdpbiA9ICIqIjsKdHJ5IHsgcmVhZGVyT3JpZ2luID0gbmV3IFVSTChyZWFkZXJVcmwpLm9yaWdpbjt9IGNhdGNoIChlKSB7fQoKLyogLS0tLS0tLS0tLSDmk7flj5bpgLLluqbopobok4vlsaTvvIjpu57kuobnq4vliLvmnInlm57ppYvvvIkgLS0tLS0tLS0tLSAqLwp2YXIgY2FuY2VsbGVkID0gZmFsc2U7CnZhciBvdmVybGF5ID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiZGl2Iik7Cm92ZXJsYXkuc3R5bGUuY3NzVGV4dCA9ICJwb3NpdGlvbjpmaXhlZDtpbnNldDowO3otaW5kZXg6MjE0NzQ4MzY0NztiYWNrZ3JvdW5kOnJnYmEoMTYsMjksMjcsLjcyKTtkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2p1c3RpZnktY29udGVudDpjZW50ZXI7cGFkZGluZzoyMHB4O2ZvbnQtZmFtaWx5OnNhbnMtc2VyaWYiOwpvdmVybGF5LmlubmVySFRNTCA9Cic8ZGl2IHN0eWxlPSJiYWNrZ3JvdW5kOiNmNmVmZGQ7Y29sb3I6IzJjMjYyMDtib3JkZXItcmFkaXVzOjE2cHg7cGFkZGluZzoyNnB4IDI0cHg7bWF4LXdpZHRoOjM4MHB4O3dpZHRoOjEwMCU7dGV4dC1hbGlnbjpjZW50ZXI7Ym94LXNoYWRvdzowIDE4cHggNTBweCByZ2JhKDAsMCwwLC40KSI+JyArCic8ZGl2IHN0eWxlPSJmb250LXNpemU6MTlweDtmb250LXdlaWdodDo3MDA7bWFyZ2luLWJvdHRvbToxMHB4Ij7mk7flj5blsI/oqqrkuK08L2Rpdj4nICsKJzxkaXYgaWQ9ImV5bnlCbVN0YXR1cyIgc3R5bGU9ImZvbnQtc2l6ZToxNC41cHg7bGluZS1oZWlnaHQ6MS44O2NvbG9yOiM1YzUzNDQ7d2hpdGUtc3BhY2U6cHJlLWxpbmUiPua6luWCmeS4reKApjwvZGl2PicgKwonPGJ1dHRvbiBpZD0iZXlueUJtQ2FuY2VsIiBzdHlsZT0ibWFyZ2luLXRvcDoxOHB4O2JvcmRlcjoxLjVweCBzb2xpZCAjYzliOThmO2JhY2tncm91bmQ6bm9uZTtjb2xvcjojNWM1MzQ0O2JvcmRlci1yYWRpdXM6MTBweDtwYWRkaW5nOjEwcHggMjJweDtmb250LXNpemU6MTQuNXB4O21pbi1oZWlnaHQ6NDRweDtjdXJzb3I6cG9pbnRlciI+5Y+W5raIPC9idXR0b24+JyArCiI8L2Rpdj4iOwpkb2N1bWVudC5ib2R5LmFwcGVuZENoaWxkKG92ZXJsYXkpOwp2YXIgc3RhdHVzRWwgPSBvdmVybGF5LnF1ZXJ5U2VsZWN0b3IoIiNleW55Qm1TdGF0dXMiKTsKdmFyIGNhbmNlbEJ0biA9IG92ZXJsYXkucXVlcnlTZWxlY3RvcigiI2V5bnlCbUNhbmNlbCIpOwpmdW5jdGlvbiBzZXRTdGF0dXMocykgeyBzdGF0dXNFbC50ZXh0Q29udGVudCA9IHM7fQpmdW5jdGlvbiBjbG9zZU92ZXJsYXkoKSB7IGlmIChvdmVybGF5LnBhcmVudE5vZGUpIG92ZXJsYXkucGFyZW50Tm9kZS5yZW1vdmVDaGlsZChvdmVybGF5KTt9CmNhbmNlbEJ0bi5vbmNsaWNrID0gZnVuY3Rpb24gKCkgeyBjYW5jZWxsZWQgPSB0cnVlOyBzZXRTdGF0dXMoIuWPlua2iOS4reKApiIpO307CgovKiAtLS0tLS0tLS0tIERpc2N1eiDpoIHpnaLop6PmnpAgLS0tLS0tLS0tLSAqLwp2YXIgTE9HSU5fUkUgPSAvKOaCqOmcgOimgeWFiOeZu+WFpXzpnIDopoHnmbvlhaXlvox855m75YWl5b6M5omN6IO9fOeZu+WFpeW+jOafpeeci3zoq4vlhYjnmbvlhaV85pys5biW6Zqx6JeP55qE5YWn5a656ZyA6KaBfOWbnuimhuW+jOWPr+imi3zlm57lvqnlvozlj6/opospLzsKZnVuY3Rpb24gbm9kZVRleHQobm9kZSkgewp2YXIgY2xvbmUgPSBub2RlLmNsb25lTm9kZSh0cnVlKTsKdmFyIGp1bmsgPSBjbG9uZS5xdWVyeVNlbGVjdG9yQWxsKCJzY3JpcHQsc3R5bGUsaWZyYW1lLG9iamVjdCxlbWJlZCxmb3JtLGJ1dHRvbiwucHN0YXR1cywubW9kYWN0LC5pZ25vcmVfanNfb3AsLmF0dGFjaF9ub3Blcm1pc3Npb24sLnRhdHRsIik7CmZvciAodmFyIGkgPSAwOyBpIDwganVuay5sZW5ndGg7IGkrKykganVua1tpXS5wYXJlbnROb2RlLnJlbW92ZUNoaWxkKGp1bmtbaV0pOwp2YXIgYnJzID0gY2xvbmUucXVlcnlTZWxlY3RvckFsbCgiYnIiKTsKZm9yICh2YXIgaiA9IDA7IGogPCBicnMubGVuZ3RoOyBqKyspIGJyc1tqXS5wYXJlbnROb2RlLnJlcGxhY2VDaGlsZChkb2N1bWVudC5jcmVhdGVUZXh0Tm9kZSgiXG4iKSwgYnJzW2pdKTsKdmFyIGJsb2NrcyA9IGNsb25lLnF1ZXJ5U2VsZWN0b3JBbGwoInAsZGl2LGxpLHRyLGgxLGgyLGgzLGg0LGJsb2NrcXVvdGUiKTsKZm9yICh2YXIgayA9IDA7IGsgPCBibG9ja3MubGVuZ3RoOyBrKyspIGJsb2Nrc1trXS5hcHBlbmRDaGlsZChkb2N1bWVudC5jcmVhdGVUZXh0Tm9kZSgiXG4iKSk7CnZhciBpbWdzID0gY2xvbmUucXVlcnlTZWxlY3RvckFsbCgiaW1nIik7CmZvciAodmFyIG0gPSAwOyBtIDwgaW1ncy5sZW5ndGg7IG0rKykgaW1nc1ttXS5wYXJlbnROb2RlLnJlbW92ZUNoaWxkKGltZ3NbbV0pOwpyZXR1cm4gY2xvbmUudGV4dENvbnRlbnQgfHwgIiI7Cn0KZnVuY3Rpb24gcGFyc2VEb2MoZG9jKSB7CnZhciB0aXRsZUVsID0gZG9jLnF1ZXJ5U2VsZWN0b3IoIiN0aHJlYWRfc3ViamVjdCIpIHx8IGRvYy5xdWVyeVNlbGVjdG9yKCJoMS50cyIpIHx8CmRvYy5xdWVyeVNlbGVjdG9yKCIudGhyZWFkdGl0bGUiKSB8fCBkb2MucXVlcnlTZWxlY3RvcigiaDEiKTsKdmFyIHRpdGxlID0gdGl0bGVFbD8gdGl0bGVFbC50ZXh0Q29udGVudC5yZXBsYWNlKC9ccysvZywgIiAiKS50cmltKCk6ICIiOwppZiAoIXRpdGxlICYmIGRvYy50aXRsZSkgewp0aXRsZSA9IGRvYy50aXRsZS5yZXBsYWNlKC9ccypbLXxfXVxzKuS8iuiOiS4qJC8sICIiKS5yZXBsYWNlKC9ccypbLXxfXVxzKkVZTlkuKiQvaSwgIiIpLnRyaW0oKTsKfQp2YXIgcG9zdEVscyA9IEFycmF5LnByb3RvdHlwZS5zbGljZS5jYWxsKGRvYy5xdWVyeVNlbGVjdG9yQWxsKAoiI3Bvc3RsaXN0ID4gZGl2W2lkXj0ncG9zdF8nXSwgZGl2W2lkXj0ncG9zdF8nXS5wbGhpbiwgI3Bvc3RsaXN0LnBsaGluLC5wb3N0bGlzdCA+IGxpW2lkXj0ncG9zdF8nXSIKKSk7Ci8qIOWOu+aOieiiq+WFtuS7luaok+WxpOWMheS9j+eahOmHjeikh+evgOm7niAqLwpwb3N0RWxzID0gcG9zdEVscy5maWx0ZXIoZnVuY3Rpb24gKGVsLCBpKSB7CnJldHVybiFwb3N0RWxzLnNvbWUoZnVuY3Rpb24gKG90aGVyLCBqKSB7IHJldHVybiBqIT09IGkgJiYgb3RoZXIuY29udGFpbnMoZWwpO30pOwp9KTsKaWYgKCFwb3N0RWxzLmxlbmd0aCkgewp2YXIgc2VlbkVscyA9IFtdOwpwb3N0RWxzID0gQXJyYXkucHJvdG90eXBlLnNsaWNlLmNhbGwoZG9jLnF1ZXJ5U2VsZWN0b3JBbGwoIi50X2YsLnRfZnN6LC5tZXNzYWdlIikpCi5tYXAoZnVuY3Rpb24gKHRmKSB7CnJldHVybiB0Zi5jbG9zZXN0PyAodGYuY2xvc2VzdCgiZGl2W2lkXj0ncG9zdF8nXSwgdGFibGUsLnBsaGluLCBsaSIpIHx8IHRmKTogdGY7Cn0pCi5maWx0ZXIoZnVuY3Rpb24gKGVsKSB7CmlmIChzZWVuRWxzLmluZGV4T2YoZWwpID49IDApIHJldHVybiBmYWxzZTsKc2VlbkVscy5wdXNoKGVsKTsKcmV0dXJuIHRydWU7Cn0pOwp9CnZhciBwb3N0cyA9IFtdOwpwb3N0RWxzLmZvckVhY2goZnVuY3Rpb24gKGVsKSB7CnZhciBjb250ZW50RWwgPSBlbC5xdWVyeVNlbGVjdG9yPyAoZWwucXVlcnlTZWxlY3RvcigiLnRfZiIpIHx8IGVsLnF1ZXJ5U2VsZWN0b3IoIi50X2ZzeiIpIHx8IGVsLnF1ZXJ5U2VsZWN0b3IoIi5tZXNzYWdlIikpOiBudWxsOwppZiAoIWNvbnRlbnRFbCAmJiBlbC5jbGFzc0xpc3QgJiYgKGVsLmNsYXNzTGlzdC5jb250YWlucygidF9mIikgfHwgZWwuY2xhc3NMaXN0LmNvbnRhaW5zKCJtZXNzYWdlIikpKSBjb250ZW50RWwgPSBlbDsKaWYgKCFjb250ZW50RWwpIHJldHVybjsKdmFyIGF1dGhvckVsID0gZWwucXVlcnlTZWxlY3Rvcj8gZWwucXVlcnlTZWxlY3RvcigiLmF1dGhpIGEsLnh3MSBhLC5wbHMuYXV0aGkgYSwgYVtocmVmKj0nc3BhY2UtdWlkJ10iKTogbnVsbDsKdmFyIHRleHQgPSBub2RlVGV4dChjb250ZW50RWwpOwppZiAodGV4dC5yZXBsYWNlKC9ccy9nLCAiIikubGVuZ3RoIDwgMTApIHJldHVybjsKcG9zdHMucHVzaCh7IGF1dGhvcjogYXV0aG9yRWw/IGF1dGhvckVsLnRleHRDb250ZW50LnRyaW0oKTogIiIsIHRleHQ6IHRleHR9KTsKfSk7CnZhciBuZXh0VXJsID0gbnVsbDsKdmFyIGNhbmRpZGF0ZXMgPSBkb2MucXVlcnlTZWxlY3RvckFsbCgiLnBnIGEubnh0LCBhLm54dCwucGdzIGEubnh0LC5wZ2J0biBhIik7CmZvciAodmFyIG4gPSAwOyBuIDwgY2FuZGlkYXRlcy5sZW5ndGg7IG4rKykgewp2YXIgYSA9IGNhbmRpZGF0ZXNbbl07CmlmIChhLmNsYXNzTGlzdC5jb250YWlucygibnh0IikgfHwgL+S4i+S4gOmggS8udGVzdChhLnRleHRDb250ZW50IHx8ICIiKSkgewpuZXh0VXJsID0gYS5nZXRBdHRyaWJ1dGUoImhyZWYiKTsKYnJlYWs7Cn0KfQpyZXR1cm4geyB0aXRsZTogdGl0bGUsIHBvc3RzOiBwb3N0cywgbmV4dFVybDogbmV4dFVybH07Cn0KCi8qIC0tLS0tLS0tLS0g6YCQ6aCB5oqT5Y+W77yI5ZCM5rqQ44CB5bi255m75YWl54uA5oWL77yJIC0tLS0tLS0tLS0gKi8KdmFyIGFsbFBvc3RzID0gW10sIHRpdGxlID0gIiIsIHNlZW4gPSB7fSwgcGFnZSA9IDAsIHBhcnRpYWxOb3RlID0gIiI7CnZhciBzdGFydFVybCA9IGxvY2F0aW9uLmhyZWY7CmZ1bmN0aW9uIGNvbGxlY3QoZG9jLCBjdXJyZW50VXJsKSB7CnZhciBkYXRhID0gcGFyc2VEb2MoZG9jKTsKaWYgKCF0aXRsZSkgdGl0bGUgPSBkYXRhLnRpdGxlOwphbGxQb3N0cyA9IGFsbFBvc3RzLmNvbmNhdChkYXRhLnBvc3RzKTsKcGFnZSsrOwpzZXRTdGF0dXMoIuW3suaKk+esrCAiICsgcGFnZSArICIg6aCB77yI5YWxICIgKyBhbGxQb3N0cy5sZW5ndGggKyAiIOaok++8iSIgKwooZGF0YS5uZXh0VXJsPyAi77yM57m857qM57+76aCB5Lit4oCmIjogIu+8jOaVtOeQhueroOevgOS4reKApiIpKTsKaWYgKGNhbmNlbGxlZCB8fCFkYXRhLm5leHRVcmwgfHwgcGFnZSA+PSAyMDApIHJldHVybiBQcm9taXNlLnJlc29sdmUoKTsKdmFyIG5leHQgPSBuZXcgVVJMKGRhdGEubmV4dFVybCwgY3VycmVudFVybCkuaHJlZjsKaWYgKHNlZW5bbmV4dF0pIHJldHVybiBQcm9taXNlLnJlc29sdmUoKTsKc2VlbltuZXh0XSA9IHRydWU7CnJldHVybiBuZXcgUHJvbWlzZShmdW5jdGlvbiAocikgeyBzZXRUaW1lb3V0KHIsIDMwMCk7fSkKLnRoZW4oZnVuY3Rpb24gKCkgeyByZXR1cm4gZmV0Y2gobmV4dCwgeyBjcmVkZW50aWFsczogImluY2x1ZGUifSk7fSkKLnRoZW4oZnVuY3Rpb24gKHIpIHsgaWYgKCFyLm9rKSB0aHJvdyBuZXcgRXJyb3IoIkhUVFAgIiArIHIuc3RhdHVzKTsgcmV0dXJuIHIudGV4dCgpO30pCi50aGVuKGZ1bmN0aW9uIChodG1sKSB7CnZhciBuZXh0RG9jID0gbmV3IERPTVBhcnNlcigpLnBhcnNlRnJvbVN0cmluZyhodG1sLCAidGV4dC9odG1sIik7CnJldHVybiBjb2xsZWN0KG5leHREb2MsIG5leHQpOwp9KQouY2F0Y2goZnVuY3Rpb24gKGVycikgewpwYXJ0aWFsTm90ZSA9ICLnrKwgIiArIChwYWdlICsgMSkgKyAiIOmggeaKk+WPluWkseaVl++8iCIgKwooZXJyICYmIGVyci5tZXNzYWdlPyBlcnIubWVzc2FnZTogIue2sui3r+mMr+iqpCIpICsgIu+8ie+8jOWFiOmhr+ekuuW3suaKk+WIsOeahOmDqOWIhuOAgiI7Cn0pOwp9CgpzZXRTdGF0dXMoIumWi+Wni+aTt+WPluKApiIpOwpzZWVuW3N0YXJ0VXJsXSA9IHRydWU7CmNvbGxlY3QoZG9jdW1lbnQsIHN0YXJ0VXJsKS50aGVuKGZ1bmN0aW9uICgpIHsKdmFyIG9wID0gYWxsUG9zdHMubGVuZ3RoPyBhbGxQb3N0c1swXS5hdXRob3I6ICIiOwp2YXIgb3BQb3N0cyA9IG9wPyBhbGxQb3N0cy5maWx0ZXIoZnVuY3Rpb24gKHApIHsgcmV0dXJuIHAuYXV0aG9yID09PSBvcDt9KTogYWxsUG9zdHM7CnZhciBsb25nT3AgPSBvcFBvc3RzLmZpbHRlcihmdW5jdGlvbiAocCwgaSkgewpyZXR1cm4gaSA9PT0gMCB8fCBwLnRleHQucmVwbGFjZSgvXHMvZywgIiIpLmxlbmd0aCA+PSAxMjA7Cn0pOwp2YXIgY2hvc2VuID0gKGxvbmdPcC5sZW5ndGggJiYgbG9uZ09wLm1hcChmdW5jdGlvbiAocCkgeyByZXR1cm4gcC50ZXh0O30pLmpvaW4oIiIpLmxlbmd0aCA+PSAyMDApCj8gbG9uZ09wOiAob3BQb3N0cy5sZW5ndGg/IG9wUG9zdHM6IGFsbFBvc3RzKTsKdmFyIHRleHRzID0gY2hvc2VuLm1hcChmdW5jdGlvbiAocCkgeyByZXR1cm4gcC50ZXh0O30pOwp2YXIgam9pbmVkID0gdGV4dHMuam9pbigiXG4iKTsKaWYgKGNhbmNlbGxlZCAmJiF0ZXh0cy5sZW5ndGgpIHsgY2xvc2VPdmVybGF5KCk7IHJldHVybjt9CmlmICghdGV4dHMubGVuZ3RoIHx8IGpvaW5lZC5yZXBsYWNlKC9ccy9nLCAiIikubGVuZ3RoIDwgMTAwIHx8CihMT0dJTl9SRS50ZXN0KGpvaW5lZCkgJiYgam9pbmVkLnJlcGxhY2UoL1xzL2csICIiKS5sZW5ndGggPCA2MDApKSB7CnNldFN0YXR1cygi5rKS5oqT5Yiw5q2j5paH4oCU4oCU6YCZ56+H5Y+v6IO96ZyA6KaB55m75YWl5oiW5Zue6KaG5omN6IO955yL44CCXG7oq4vnorroqo3pgJnlgIsgQ2hyb21lIOW3sueZu+WFpSBFWU5Z44CB5LiU5Zyo5Y6f6aCB6Z2i55yL5b6X5Yiw5paH56ug5YWn5a6577yM5YaN6bue5LiA5qyh5pu457Gk44CCIik7CmNhbmNlbEJ0bi50ZXh0Q29udGVudCA9ICLpl5zplokiOwpjYW5jZWxCdG4ub25jbGljayA9IGNsb3NlT3ZlcmxheTsKcmV0dXJuOwp9CnZhciBjaGFwdGVycyA9IHNwbGl0Q2hhcHRlcnModGV4dHMpOwppZiAoIWNoYXB0ZXJzLmxlbmd0aCkgewpzZXRTdGF0dXMoIuaKk+WIsOeahOWFp+WuueWkquWwke+8jOaykui+puazleaVtOeQhuaIkOeroOevgOOAguiri+eiuuiqjemAmeaYr+Wwj+iqquaWh+eroOmgge+8jOWGjeippuS4gOasoeOAgiIpOwpjYW5jZWxCdG4udGV4dENvbnRlbnQgPSAi6Zec6ZaJIjsKY2FuY2VsQnRuLm9uY2xpY2sgPSBjbG9zZU92ZXJsYXk7CnJldHVybjsKfQpjbG9zZU92ZXJsYXkoKTsKb3BlbkluUGxhY2VSZWFkZXIoewp0aXRsZTogdGl0bGUgfHwgZG9jdW1lbnQudGl0bGUsCmF1dGhvcjogb3AsCnNvdXJjZVVybDogc3RhcnRVcmwsCnBvc3RzOiB0ZXh0cywKY2hhcHRlcnM6IGNoYXB0ZXJzCn0pOwppZiAocGFydGlhbE5vdGUpIHdpbmRvdy5fX2V5bnlSZWFkZXJUb2FzdChwYXJ0aWFsTm90ZSk7CmVsc2UgaWYgKGNhbmNlbGxlZCkgd2luZG93Ll9fZXlueVJlYWRlclRvYXN0KCLlt7LlgZzmraLnv7vpoIHvvIzlhYjpoa/npLrmipPliLDnmoTpg6jliIbjgIIiKTsKfSkuY2F0Y2goZnVuY3Rpb24gKGVycikgewpzZXRTdGF0dXMoIuaTt+WPluS4reaWt+S6hu+8iCIgKyAoZXJyICYmIGVyci5tZXNzYWdlPyBlcnIubWVzc2FnZTogIue2sui3r+mMr+iqpCIpICsgIu+8ieOAguiri+mHjeaWsOaVtOeQhumggemdouW+jOWGjem7nuS4gOasoeabuOexpOOAgiIpOwpjYW5jZWxCdG4udGV4dENvbnRlbnQgPSAi6Zec6ZaJIjsKY2FuY2VsQnRuLm9uY2xpY2sgPSBjbG9zZU92ZXJsYXk7Cn0pOwoKLyogPT09PT09PT09PT09PT09PT0g5Y6f6aCB6Zax6K6A5LuL6Z2iID09PT09PT09PT09PT09PT09ICovCmZ1bmN0aW9uIG9wZW5JblBsYWNlUmVhZGVyKGJvb2spIHsKd2luZG93Ll9fZXlueVJlYWRlckFjdGl2ZSA9IHRydWU7CgovKiDmiYvmqZ/niYjpnaLvvJrnorrkv50gdmlld3BvcnQg5q2j56K677yM5a2X5omN5LiN5pyD6KKr57iu5bCPICovCnZhciBtZXRhID0gZG9jdW1lbnQucXVlcnlTZWxlY3RvcignbWV0YVtuYW1lPSJ2aWV3cG9ydCJdJyk7CmlmICghbWV0YSkgewptZXRhID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgibWV0YSIpOwptZXRhLnNldEF0dHJpYnV0ZSgibmFtZSIsICJ2aWV3cG9ydCIpOwpkb2N1bWVudC5oZWFkLmFwcGVuZENoaWxkKG1ldGEpOwp9Cm1ldGEuc2V0QXR0cmlidXRlKCJjb250ZW50IiwgIndpZHRoPWRldmljZS13aWR0aCwgaW5pdGlhbC1zY2FsZT0xLCB2aWV3cG9ydC1maXQ9Y292ZXIiKTsKCnZhciBTRVRUSU5HU19LRVkgPSAiZXlueUlucGxhY2Uuc2V0dGluZ3MudjEiOwp2YXIgdGlkTWF0Y2ggPSBib29rLnNvdXJjZVVybC5tYXRjaCgvdGhyZWFkLShcZCspLykgfHwgYm9vay5zb3VyY2VVcmwubWF0Y2goL1s/Jl10aWQ9KFxkKykvKTsKdmFyIFBST0dSRVNTX0tFWSA9ICJleW55SW5wbGFjZS5wcm9ncmVzcy4iICsgKHRpZE1hdGNoPyB0aWRNYXRjaFsxXTogZW5jb2RlVVJJQ29tcG9uZW50KGJvb2suc291cmNlVXJsKS5zbGljZSgwLCA4MCkpOwpmdW5jdGlvbiBsc0dldChrKSB7IHRyeSB7IHZhciB2ID0gbG9jYWxTdG9yYWdlLmdldEl0ZW0oayk7IHJldHVybiB2PyBKU09OLnBhcnNlKHYpOiBudWxsO30gY2F0Y2ggKGUpIHsgcmV0dXJuIG51bGw7fX0KZnVuY3Rpb24gbHNTZXQoaywgdikgeyB0cnkgeyBsb2NhbFN0b3JhZ2Uuc2V0SXRlbShrLCBKU09OLnN0cmluZ2lmeSh2KSk7fSBjYXRjaCAoZSkge319Cgp2YXIgc2V0dGluZ3MgPSB7IG1vZGU6ICJzY3JvbGwiLCBmb250U2l6ZTogMTksIGxpbmVIZWlnaHQ6IDEuOSwgZm9udDogInNlcmlmIiwgdGhlbWU6ICJwYXBlciJ9Owp2YXIgc2F2ZWRTZXR0aW5ncyA9IGxzR2V0KFNFVFRJTkdTX0tFWSk7CmlmIChzYXZlZFNldHRpbmdzKSBmb3IgKHZhciBzayBpbiBzZXR0aW5ncykgaWYgKHNhdmVkU2V0dGluZ3Nbc2tdIT0gbnVsbCkgc2V0dGluZ3Nbc2tdID0gc2F2ZWRTZXR0aW5nc1tza107CnZhciBzYXZlZFByb2dyZXNzID0gbHNHZXQoUFJPR1JFU1NfS0VZKSB8fCB7fTsKdmFyIGN1ckNoYXB0ZXIgPSBNYXRoLm1pbihzYXZlZFByb2dyZXNzLmNoYXB0ZXIgfHwgMCwgYm9vay5jaGFwdGVycy5sZW5ndGggLSAxKTsKdmFyIGN1clBhZ2UgPSBzYXZlZFByb2dyZXNzLnBhZ2UgfHwgMDsKdmFyIHBhZ2VzQ2FjaGUgPSB7fTsKCnZhciByb290ID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgiZGl2Iik7CnJvb3QuaWQgPSAiZXlueVJlYWRlclJvb3QiOwpyb290LnNldEF0dHJpYnV0ZSgiZGF0YS10aGVtZSIsIHNldHRpbmdzLnRoZW1lKTsKcm9vdC5pbm5lckhUTUwgPQoiPHN0eWxlPiIgKwoiI2V5bnlSZWFkZXJSb290e3Bvc2l0aW9uOmZpeGVkO2luc2V0OjA7ei1pbmRleDoyMTQ3NDgzMDAwOy0tYmc6I2Y2ZWZkZDstLXRleHQ6IzJjMjYyMDstLW11dGVkOiM4YTdkNjg7LS1iYXI6cmdiYSgyNDYsMjM5LDIyMSwuOTUpOy0tbGluZTojZGRkMGI0Oy0tYWNjZW50OiNiMzQwMmE7YmFja2dyb3VuZDp2YXIoLS1iZyk7Y29sb3I6dmFyKC0tdGV4dCk7Zm9udC1mYW1pbHk6J05vdG8gU2FucyBUQycsJ1BpbmdGYW5nIFRDJywnTWljcm9zb2Z0IEpoZW5nSGVpJyxzYW5zLXNlcmlmO3RleHQtYWxpZ246bGVmdH0iICsKIiNleW55UmVhZGVyUm9vdFtkYXRhLXRoZW1lPSd3aGl0ZSddey0tYmc6I2ZkZmRmYzstLXRleHQ6IzIyMjUyYTstLW11dGVkOiM4YjkwOTY7LS1iYXI6cmdiYSgyNTMsMjUzLDI1MiwuOTUpOy0tbGluZTojZTNlNWU4fSIgKwoiI2V5bnlSZWFkZXJSb290W2RhdGEtdGhlbWU9J25pZ2h0J117LS1iZzojMTQxODFkOy0tdGV4dDojYzljZGQ0Oy0tbXV0ZWQ6IzZkNzY4MjstLWJhcjpyZ2JhKDIwLDI0LDI5LC45NSk7LS1saW5lOiMyYTMwMzg7LS1hY2NlbnQ6I2Q5N2I1Zn0iICsKIiNleW55UmVhZGVyUm9vdFtkYXRhLXRoZW1lPSdncmVlbiddey0tYmc6I2RjZWFkMjstLXRleHQ6IzI2MzMxZjstLW11dGVkOiM3MTgxNmE7LS1iYXI6cmdiYSgyMjAsMjM0LDIxMCwuOTUpOy0tbGluZTojYjljZmE5fSIgKwoiI2V5bnlSZWFkZXJSb290ICp7Ym94LXNpemluZzpib3JkZXItYm94fSIgKwoiI2V5bnlSZWFkZXJSb290IGJ1dHRvbntmb250LWZhbWlseTppbmhlcml0O2N1cnNvcjpwb2ludGVyfSIgKwoiLmV5ci10b3AsLmV5ci1ib3R0b217cG9zaXRpb246YWJzb2x1dGU7bGVmdDowO3JpZ2h0OjA7ei1pbmRleDoyMDtiYWNrZ3JvdW5kOnZhcigtLWJhcik7ZGlzcGxheTpmbGV4O2FsaWduLWl0ZW1zOmNlbnRlcjtnYXA6NHB4O3BhZGRpbmc6OHB4IDEwcHg7dHJhbnNpdGlvbjp0cmFuc2Zvcm0gLjI1cyBlYXNlLG9wYWNpdHkgLjI1cyBlYXNlfSIgKwoiLmV5ci10b3B7dG9wOjA7Ym9yZGVyLWJvdHRvbToxcHggc29saWQgdmFyKC0tbGluZSl9IiArCiIuZXlyLWJvdHRvbXtib3R0b206MDtib3JkZXItdG9wOjFweCBzb2xpZCB2YXIoLS1saW5lKTtqdXN0aWZ5LWNvbnRlbnQ6c3BhY2UtYmV0d2VlbjtwYWRkaW5nLWJvdHRvbTptYXgoOHB4LGVudihzYWZlLWFyZWEtaW5zZXQtYm90dG9tLDBweCkpfSIgKwoiI2V5bnlSZWFkZXJSb290LmJhcnMtaGlkZGVuIC5leXItdG9we3RyYW5zZm9ybTp0cmFuc2xhdGVZKC0xMTAlKTtvcGFjaXR5OjA7cG9pbnRlci1ldmVudHM6bm9uZX0iICsKIiNleW55UmVhZGVyUm9vdC5iYXJzLWhpZGRlbiAuZXlyLWJvdHRvbXt0cmFuc2Zvcm06dHJhbnNsYXRlWSgxMTAlKTtvcGFjaXR5OjA7cG9pbnRlci1ldmVudHM6bm9uZX0iICsKIi5leXItYnRue2JhY2tncm91bmQ6bm9uZTtib3JkZXI6MDtjb2xvcjp2YXIoLS10ZXh0KTtmb250LXNpemU6MTVweDtmb250LXdlaWdodDo3MDA7bWluLXdpZHRoOjQ0cHg7bWluLWhlaWdodDo0NHB4O3BhZGRpbmc6OHB4IDEwcHg7Ym9yZGVyLXJhZGl1czo5cHg7d2hpdGUtc3BhY2U6bm93cmFwfSIgKwoiLmV5ci1idG46YWN0aXZle2JhY2tncm91bmQ6cmdiYSgxMjgsMTI4LDEyOCwuMTgpfSIgKwoiLmV5ci1idG46ZGlzYWJsZWR7b3BhY2l0eTouMzV9IiArCiIuZXlyLXRpdGxle2ZsZXg6MTttaW4td2lkdGg6MDt0ZXh0LWFsaWduOmNlbnRlcn0iICsKIi5leXItdGl0bGUgLmJ0e2ZvbnQtZmFtaWx5OidOb3RvIFNlcmlmIFRDJywnU29uZ3RpIFRDJywnUE1pbmdMaVUnLHNlcmlmO2ZvbnQtd2VpZ2h0OjcwMDtmb250LXNpemU6MTUuNXB4O3doaXRlLXNwYWNlOm5vd3JhcDtvdmVyZmxvdzpoaWRkZW47dGV4dC1vdmVyZmxvdzplbGxpcHNpc30iICsKIi5leXItdGl0bGUgLmN0e2ZvbnQtc2l6ZToxMnB4O2NvbG9yOnZhcigtLW11dGVkKTt3aGl0ZS1zcGFjZTpub3dyYXA7b3ZlcmZsb3c6aGlkZGVuO3RleHQtb3ZlcmZsb3c6ZWxsaXBzaXN9IiArCiIuZXlyLXByb2dyZXNze2ZvbnQtc2l6ZToxMi41cHg7Y29sb3I6dmFyKC0tbXV0ZWQpO3RleHQtYWxpZ246Y2VudGVyO2ZsZXg6MTttaW4td2lkdGg6MDt3aGl0ZS1zcGFjZTpub3dyYXA7b3ZlcmZsb3c6aGlkZGVuO3RleHQtb3ZlcmZsb3c6ZWxsaXBzaXN9IiArCiIuZXlyLXNjcm9sbHtwb3NpdGlvbjphYnNvbHV0ZTtpbnNldDowO292ZXJmbG93LXk6YXV0bzstd2Via2l0LW92ZXJmbG93LXNjcm9sbGluZzp0b3VjaDtvdmVyc2Nyb2xsLWJlaGF2aW9yOmNvbnRhaW59IiArCiIuZXlyLXBhZ2V3cmFwe3Bvc2l0aW9uOmFic29sdXRlO2luc2V0OjA7b3ZlcmZsb3c6aGlkZGVufSIgKwoiLmV5ci1jb250ZW50e21heC13aWR0aDo2ODBweDttYXJnaW46MCBhdXRvO3BhZGRpbmc6ODRweCAyNnB4IDExMHB4fSIgKwoiLmV5ci1wYWdld3JhcCAuZXlyLWNvbnRlbnR7cGFkZGluZy10b3A6NzBweDtwYWRkaW5nLWJvdHRvbTo2NHB4O2hlaWdodDoxMDAlfSIgKwoiLmV5ci1jb250ZW50LmZvbnQtc2VyaWZ7Zm9udC1mYW1pbHk6J05vdG8gU2VyaWYgVEMnLCdTb25ndGkgVEMnLCdQTWluZ0xpVScsc2VyaWZ9IiArCiIuZXlyLWNvbnRlbnQuZm9udC1zYW5ze2ZvbnQtZmFtaWx5OidOb3RvIFNhbnMgVEMnLCdQaW5nRmFuZyBUQycsJ01pY3Jvc29mdCBKaGVuZ0hlaScsc2Fucy1zZXJpZn0iICsKIi5leXItY29udGVudC5mb250LWthaXtmb250LWZhbWlseTonTFhHVyBXZW5LYWkgVEMnLCdERkthaS1TQicsJ0thaVRpJyxzZXJpZn0iICsKIi5leXItY2hhcHRlci10aXRsZXtmb250LWZhbWlseTonTm90byBTZXJpZiBUQycsJ1Nvbmd0aSBUQycsc2VyaWY7Zm9udC13ZWlnaHQ6OTAwO2ZvbnQtc2l6ZToxLjM1ZW07bGluZS1oZWlnaHQ6MS41O21hcmdpbjowIDAgMS4xZW07dGV4dC1hbGlnbjpjZW50ZXI7Y29sb3I6dmFyKC0tdGV4dCl9IiArCiIuZXlyLWNvbnRlbnQgcHttYXJnaW46MCAwIC45NWVtO3RleHQtaW5kZW50OjJlbTt0ZXh0LWFsaWduOmp1c3RpZnk7d29yZC1icmVhazpicmVhay13b3JkO2NvbG9yOnZhcigtLXRleHQpfSIgKwoiLmV5ci1jb250ZW50IHAubm8taW5kZW50e3RleHQtaW5kZW50OjB9IiArCiIuZXlyLWNoYXB0ZXItbmF2e2Rpc3BsYXk6ZmxleDtnYXA6MTJweDttYXJnaW4tdG9wOjIuMmVtO3BhZGRpbmctdG9wOjEuNGVtO2JvcmRlci10b3A6MXB4IHNvbGlkIHZhcigtLWxpbmUpfSIgKwoiLmV5ci1jaGFwdGVyLW5hdiBidXR0b257ZmxleDoxO2JhY2tncm91bmQ6bm9uZTtib3JkZXI6MS41cHggc29saWQgdmFyKC0tbGluZSk7Y29sb3I6dmFyKC0tdGV4dCk7Ym9yZGVyLXJhZGl1czoxMXB4O3BhZGRpbmc6MTRweDtmb250LXNpemU6MTVweDtmb250LXdlaWdodDo3MDA7bWluLWhlaWdodDo1MHB4fSIgKwoiLmV5ci1jaGFwdGVyLW5hdiBidXR0b246ZGlzYWJsZWR7b3BhY2l0eTouMzV9IiArCiIuZXlyLWVuZHt0ZXh0LWFsaWduOmNlbnRlcjtjb2xvcjp2YXIoLS1tdXRlZCk7bGV0dGVyLXNwYWNpbmc6LjVlbTttYXJnaW4tdG9wOjIuNGVtO2ZvbnQtc2l6ZToxNXB4fSIgKwoiLmV5ci10YXB6b25le3Bvc2l0aW9uOmFic29sdXRlO3RvcDowO2JvdHRvbTowO3dpZHRoOjMyJTt6LWluZGV4OjEwfSIgKwoiLmV5ci10YXB6b25lLmxlZnR7bGVmdDowfS5leXItdGFwem9uZS5yaWdodHtyaWdodDowfS5leXItdGFwem9uZS5jZW50ZXJ7bGVmdDozMiU7d2lkdGg6MzYlfSIgKwoiLmV5ci1zY3JpbXtwb3NpdGlvbjphYnNvbHV0ZTtpbnNldDowO2JhY2tncm91bmQ6cmdiYSgxMCwxNiwxNSwuNDUpO3otaW5kZXg6MzA7ZGlzcGxheTpub25lfSIgKwoiLmV5ci1zY3JpbS5zaG93e2Rpc3BsYXk6YmxvY2t9IiArCiIuZXlyLWRyYXdlcntwb3NpdGlvbjphYnNvbHV0ZTt0b3A6MDtib3R0b206MDtyaWdodDowO3dpZHRoOm1pbig4NHZ3LDM0MHB4KTt6LWluZGV4OjQwO2JhY2tncm91bmQ6dmFyKC0tYmcpO2NvbG9yOnZhcigtLXRleHQpO2JveC1zaGFkb3c6LTEycHggMCAzMnB4IHJnYmEoMCwwLDAsLjI1KTt0cmFuc2Zvcm06dHJhbnNsYXRlWCgxMDUlKTt0cmFuc2l0aW9uOnRyYW5zZm9ybSAuMjhzIGVhc2U7ZGlzcGxheTpmbGV4O2ZsZXgtZGlyZWN0aW9uOmNvbHVtbn0iICsKIi5leXItZHJhd2VyLnNob3d7dHJhbnNmb3JtOm5vbmV9IiArCiIuZXlyLWRyYXdlciBoZWFkZXJ7cGFkZGluZzoxOHB4IDIwcHggMTJweDtib3JkZXItYm90dG9tOjFweCBzb2xpZCB2YXIoLS1saW5lKTtkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDoxMHB4fSIgKwoiLmV5ci1kcmF3ZXIgaGVhZGVyIGgze21hcmdpbjowO2ZvbnQtc2l6ZToxOHB4O2ZsZXg6MTttaW4td2lkdGg6MDt3aGl0ZS1zcGFjZTpub3dyYXA7b3ZlcmZsb3c6aGlkZGVuO3RleHQtb3ZlcmZsb3c6ZWxsaXBzaXM7Zm9udC1mYW1pbHk6J05vdG8gU2VyaWYgVEMnLHNlcmlmfSIgKwoiLmV5ci10b2N7b3ZlcmZsb3cteTphdXRvO3BhZGRpbmc6OHB4IDEwcHggMjRweH0iICsKIi5leXItdG9jIGJ1dHRvbntkaXNwbGF5OmZsZXg7d2lkdGg6MTAwJTt0ZXh0LWFsaWduOmxlZnQ7YmFja2dyb3VuZDpub25lO2JvcmRlcjowO2NvbG9yOnZhcigtLXRleHQpO3BhZGRpbmc6MTNweCAxMnB4O2JvcmRlci1yYWRpdXM6OXB4O2ZvbnQtc2l6ZToxNXB4O21pbi1oZWlnaHQ6NDhweDthbGlnbi1pdGVtczpjZW50ZXI7Z2FwOjEwcHg7Zm9udC1mYW1pbHk6J05vdG8gU2VyaWYgVEMnLHNlcmlmfSIgKwoiLmV5ci10b2MgYnV0dG9uLmN1cnJlbnR7Y29sb3I6dmFyKC0tYWNjZW50KTtmb250LXdlaWdodDo3MDB9IiArCiIuZXlyLXRvYyAubntjb2xvcjp2YXIoLS1tdXRlZCk7Zm9udC1zaXplOjEyLjVweDtmbGV4OjAgMCBhdXRvfSIgKwoiLmV5ci1zaGVldHtwb3NpdGlvbjphYnNvbHV0ZTtsZWZ0OjA7cmlnaHQ6MDtib3R0b206MDt6LWluZGV4OjQwO2JhY2tncm91bmQ6dmFyKC0tYmcpO2NvbG9yOnZhcigtLXRleHQpO2JvcmRlci10b3A6MXB4IHNvbGlkIHZhcigtLWxpbmUpO2JvcmRlci1yYWRpdXM6MThweCAxOHB4IDAgMDtib3gtc2hhZG93OjAgLTEycHggMzJweCByZ2JhKDAsMCwwLC4yMik7dHJhbnNmb3JtOnRyYW5zbGF0ZVkoMTA1JSk7dHJhbnNpdGlvbjp0cmFuc2Zvcm0gLjI4cyBlYXNlO3BhZGRpbmc6MjBweCAyMnB4IGNhbGMoMjJweCArIGVudihzYWZlLWFyZWEtaW5zZXQtYm90dG9tLDBweCkpO21heC1oZWlnaHQ6ODJkdmg7b3ZlcmZsb3cteTphdXRvfSIgKwoiLmV5ci1zaGVldC5zaG93e3RyYW5zZm9ybTpub25lfSIgKwoiLmV5ci1zaGVldCBoM3ttYXJnaW46MCAwIDE2cHg7Zm9udC1zaXplOjE4cHg7Zm9udC1mYW1pbHk6J05vdG8gU2VyaWYgVEMnLHNlcmlmfSIgKwoiLmV5ci1zZXQtcm93e2Rpc3BsYXk6ZmxleDthbGlnbi1pdGVtczpjZW50ZXI7Z2FwOjE0cHg7bWFyZ2luOjE2cHggMDtmbGV4LXdyYXA6d3JhcH0iICsKIi5leXItc2V0LXJvdyAubGFie2ZsZXg6MCAwIDc0cHg7Zm9udC1zaXplOjE0cHg7Zm9udC13ZWlnaHQ6NzAwO2NvbG9yOnZhcigtLW11dGVkKX0iICsKIi5leXItc2Vne2Rpc3BsYXk6ZmxleDtnYXA6OHB4O2ZsZXgtd3JhcDp3cmFwfSIgKwoiLmV5ci1zZWcgYnV0dG9ue2JvcmRlcjoxLjVweCBzb2xpZCB2YXIoLS1saW5lKTtiYWNrZ3JvdW5kOm5vbmU7Y29sb3I6dmFyKC0tdGV4dCk7cGFkZGluZzoxMHB4IDE2cHg7Ym9yZGVyLXJhZGl1czo5OXB4O2ZvbnQtc2l6ZToxNC41cHg7Zm9udC13ZWlnaHQ6NzAwO21pbi1oZWlnaHQ6NDJweH0iICsKIi5leXItc2VnIGJ1dHRvblthcmlhLXByZXNzZWQ9J3RydWUnXXtiYWNrZ3JvdW5kOnZhcigtLWFjY2VudCk7Ym9yZGVyLWNvbG9yOnZhcigtLWFjY2VudCk7Y29sb3I6I2ZmZn0iICsKIi5leXItc3RlcHBlcntkaXNwbGF5OmZsZXg7YWxpZ24taXRlbXM6Y2VudGVyO2dhcDoxMnB4fSIgKwoiLmV5ci1zdGVwcGVyIGJ1dHRvbnt3aWR0aDo0NHB4O2hlaWdodDo0NHB4O2JvcmRlci1yYWRpdXM6NTAlO2JvcmRlcjoxLjVweCBzb2xpZCB2YXIoLS1saW5lKTtiYWNrZ3JvdW5kOm5vbmU7Y29sb3I6dmFyKC0tdGV4dCk7Zm9udC1zaXplOjE2cHg7Zm9udC13ZWlnaHQ6NzAwfSIgKwoiLmV5ci1zdGVwcGVyIC52YWx7bWluLXdpZHRoOjY0cHg7dGV4dC1hbGlnbjpjZW50ZXI7Zm9udC1zaXplOjE1cHh9IiArCiIuZXlyLXRvYXN0e3Bvc2l0aW9uOmFic29sdXRlO2xlZnQ6NTAlO2JvdHRvbTpjYWxjKDg0cHggKyBlbnYoc2FmZS1hcmVhLWluc2V0LWJvdHRvbSwwcHgpKTt0cmFuc2Zvcm06dHJhbnNsYXRlKC01MCUsMTZweCk7YmFja2dyb3VuZDojMTczMDJjO2NvbG9yOiNlZmU5ZDQ7cGFkZGluZzoxMnB4IDE4cHg7Ym9yZGVyLXJhZGl1czoxMXB4O2ZvbnQtc2l6ZToxNHB4O2xpbmUtaGVpZ2h0OjEuNjtib3gtc2hhZG93OjAgMTBweCAyOHB4IHJnYmEoMCwwLDAsLjMpO29wYWNpdHk6MDtwb2ludGVyLWV2ZW50czpub25lO3RyYW5zaXRpb246LjI1cyBlYXNlO3otaW5kZXg6NjA7bWF4LXdpZHRoOm1pbig5MnZ3LDQ2MHB4KTt0ZXh0LWFsaWduOmNlbnRlcn0iICsKIi5leXItdG9hc3Quc2hvd3tvcGFjaXR5OjE7dHJhbnNmb3JtOnRyYW5zbGF0ZSgtNTAlLDApfSIgKwoiPC9zdHlsZT4iICsKJzxkaXYgY2xhc3M9ImV5ci1zY3JvbGwiIGlkPSJleXJTY3JvbGwiPjxhcnRpY2xlIGNsYXNzPSJleXItY29udGVudCIgaWQ9ImV5clNjcm9sbENvbnRlbnQiPjwvYXJ0aWNsZT48L2Rpdj4nICsKJzxkaXYgY2xhc3M9ImV5ci1wYWdld3JhcCIgaWQ9ImV5clBhZ2VXcmFwIiBoaWRkZW4+PGFydGljbGUgY2xhc3M9ImV5ci1jb250ZW50IiBpZD0iZXlyUGFnZUNvbnRlbnQiPjwvYXJ0aWNsZT4nICsKJzxkaXYgY2xhc3M9ImV5ci10YXB6b25lIGxlZnQiIGlkPSJleXJUYXBQcmV2Ij48L2Rpdj48ZGl2IGNsYXNzPSJleXItdGFwem9uZSBjZW50ZXIiIGlkPSJleXJUYXBDZW50ZXIiPjwvZGl2PicgKwonPGRpdiBjbGFzcz0iZXlyLXRhcHpvbmUgcmlnaHQiIGlkPSJleXJUYXBOZXh0Ij48L2Rpdj48L2Rpdj4nICsKJzxkaXYgY2xhc3M9ImV5ci10b3AiPjxidXR0b24gY2xhc3M9ImV5ci1idG4iIGlkPSJleXJCYWNrIiB0eXBlPSJidXR0b24iPuKAuSDljp/mlofnq6A8L2J1dHRvbj4nICsKJzxkaXYgY2xhc3M9ImV5ci10aXRsZSI+PGRpdiBjbGFzcz0iYnQiIGlkPSJleXJCb29rVGl0bGUiPjwvZGl2PjxkaXYgY2xhc3M9ImN0IiBpZD0iZXlyQ2hhcHRlclRpdGxlIj48L2Rpdj48L2Rpdj4nICsKJzxidXR0b24gY2xhc3M9ImV5ci1idG4iIGlkPSJleXJTYXZlIiB0eXBlPSJidXR0b24iPuWtmOabuOaetjwvYnV0dG9uPjwvZGl2PicgKwonPGRpdiBjbGFzcz0iZXlyLWJvdHRvbSI+PGJ1dHRvbiBjbGFzcz0iZXlyLWJ0biIgaWQ9ImV5clRvY0J0biIgdHlwZT0iYnV0dG9uIj7nm67pjIQ8L2J1dHRvbj4nICsKJzxidXR0b24gY2xhc3M9ImV5ci1idG4iIGlkPSJleXJQcmV2Q2giIHR5cGU9ImJ1dHRvbiI+5LiK5LiA56ugPC9idXR0b24+JyArCic8c3BhbiBjbGFzcz0iZXlyLXByb2dyZXNzIiBpZD0iZXlyUHJvZ3Jlc3MiPjwvc3Bhbj4nICsKJzxidXR0b24gY2xhc3M9ImV5ci1idG4iIGlkPSJleXJOZXh0Q2giIHR5cGU9ImJ1dHRvbiI+5LiL5LiA56ugPC9idXR0b24+JyArCic8YnV0dG9uIGNsYXNzPSJleXItYnRuIiBpZD0iZXlyU2V0QnRuIiB0eXBlPSJidXR0b24iPuioreWumjwvYnV0dG9uPjwvZGl2PicgKwonPGRpdiBjbGFzcz0iZXlyLXNjcmltIiBpZD0iZXlyU2NyaW0iPjwvZGl2PicgKwonPGFzaWRlIGNsYXNzPSJleXItZHJhd2VyIiBpZD0iZXlyRHJhd2VyIj48aGVhZGVyPjxoMyBpZD0iZXlyRHJhd2VyVGl0bGUiPuebrumMhDwvaDM+JyArCic8YnV0dG9uIGNsYXNzPSJleXItYnRuIiBpZD0iZXlyRHJhd2VyQ2xvc2UiIHR5cGU9ImJ1dHRvbiI+4pyVPC9idXR0b24+PC9oZWFkZXI+JyArCic8bmF2IGNsYXNzPSJleXItdG9jIiBpZD0iZXlyVG9jIj48L25hdj48L2FzaWRlPicgKwonPHNlY3Rpb24gY2xhc3M9ImV5ci1zaGVldCIgaWQ9ImV5clNoZWV0Ij48aDM+6Zax6K6A6Kit5a6aPC9oMz4nICsKJzxkaXYgY2xhc3M9ImV5ci1zZXQtcm93Ij48c3BhbiBjbGFzcz0ibGFiIj7plrHoroDmlrnlvI88L3NwYW4+PGRpdiBjbGFzcz0iZXlyLXNlZyIgaWQ9ImV5clNldE1vZGUiPicgKwonPGJ1dHRvbiB0eXBlPSJidXR0b24iIGRhdGEtdj0ic2Nyb2xsIj7mu5Hli5XplrHoroA8L2J1dHRvbj48YnV0dG9uIHR5cGU9ImJ1dHRvbiIgZGF0YS12PSJwYWdlIj7nv7vpoIHplrHoroA8L2J1dHRvbj48L2Rpdj48L2Rpdj4nICsKJzxkaXYgY2xhc3M9ImV5ci1zZXQtcm93Ij48c3BhbiBjbGFzcz0ibGFiIj7lrZfpq5TlpKflsI88L3NwYW4+PGRpdiBjbGFzcz0iZXlyLXN0ZXBwZXIiPicgKwonPGJ1dHRvbiB0eXBlPSJidXR0b24iIGlkPSJleXJGb250TWludXMiPkHiiJI8L2J1dHRvbj48c3BhbiBjbGFzcz0idmFsIiBpZD0iZXlyRm9udFZhbCI+PC9zcGFuPicgKwonPGJ1dHRvbiB0eXBlPSJidXR0b24iIGlkPSJleXJGb250UGx1cyI+QSs8L2J1dHRvbj48L2Rpdj48L2Rpdj4nICsKJzxkaXYgY2xhc3M9ImV5ci1zZXQtcm93Ij48c3BhbiBjbGFzcz0ibGFiIj7ooYzot508L3NwYW4+PGRpdiBjbGFzcz0iZXlyLXN0ZXBwZXIiPicgKwonPGJ1dHRvbiB0eXBlPSJidXR0b24iIGlkPSJleXJMaE1pbnVzIj7iiJI8L2J1dHRvbj48c3BhbiBjbGFzcz0idmFsIiBpZD0iZXlyTGhWYWwiPjwvc3Bhbj4nICsKJzxidXR0b24gdHlwZT0iYnV0dG9uIiBpZD0iZXlyTGhQbHVzIj7vvIs8L2J1dHRvbj48L2Rpdj48L2Rpdj4nICsKJzxkaXYgY2xhc3M9ImV5ci1zZXQtcm93Ij48c3BhbiBjbGFzcz0ibGFiIj7lrZflnos8L3NwYW4+PGRpdiBjbGFzcz0iZXlyLXNlZyIgaWQ9ImV5clNldEZvbnQiPicgKwonPGJ1dHRvbiB0eXBlPSJidXR0b24iIGRhdGEtdj0ic2VyaWYiPuWui+mrlDwvYnV0dG9uPjxidXR0b24gdHlwZT0iYnV0dG9uIiBkYXRhLXY9InNhbnMiPum7kemrlDwvYnV0dG9uPicgKwonPGJ1dHRvbiB0eXBlPSJidXR0b24iIGRhdGEtdj0ia2FpIj7mpbfpq5Q8L2J1dHRvbj48L2Rpdj48L2Rpdj4nICsKJzxkaXYgY2xhc3M9ImV5ci1zZXQtcm93Ij48c3BhbiBjbGFzcz0ibGFiIj7og4zmma88L3NwYW4+PGRpdiBjbGFzcz0iZXlyLXNlZyIgaWQ9ImV5clNldFRoZW1lIj4nICsKJzxidXR0b24gdHlwZT0iYnV0dG9uIiBkYXRhLXY9InBhcGVyIj7lrqPntJk8L2J1dHRvbj48YnV0dG9uIHR5cGU9ImJ1dHRvbiIgZGF0YS12PSJ3aGl0ZSI+57SU55m9PC9idXR0b24+JyArCic8YnV0dG9uIHR5cGU9ImJ1dHRvbiIgZGF0YS12PSJncmVlbiI+6K2355y857agPC9idXR0b24+PGJ1dHRvbiB0eXBlPSJidXR0b24iIGRhdGEtdj0ibmlnaHQiPuWknOiugDwvYnV0dG9uPjwvZGl2PjwvZGl2PicgKwonPHAgc3R5bGU9ImNvbG9yOnZhcigtLW11dGVkKTtmb250LXNpemU6MTNweDtsaW5lLWhlaWdodDoxLjciPue/u+mggeaooeW8j++8mum7nuWPs+WBtOS4i+S4gOmggeOAgeW3puWBtOS4iuS4gOmgge+8jOm7nuS4remWk+mWi+mXnOW3peWFt+WIl++8jOS5n+WPr+S7peW3puWPs+a7keWLleOAguOAjOWtmOabuOaetuOAjeacg+aKiuaVtOacrOmAgeWIsOmWseiugOWZqOabuOaetu+8jOS5i+W+jOS4jeeUqOWbniBFWU5ZIOS5n+iDveaOpeiRl+eci+OAgjwvcD4nICsKIjwvc2VjdGlvbj4iICsKJzxkaXYgY2xhc3M9ImV5ci10b2FzdCIgaWQ9ImV5clRvYXN0Ij48L2Rpdj4nOwpkb2N1bWVudC5ib2R5LmFwcGVuZENoaWxkKHJvb3QpOwpkb2N1bWVudC5kb2N1bWVudEVsZW1lbnQuc3R5bGUub3ZlcmZsb3cgPSAiaGlkZGVuIjsKZG9jdW1lbnQuYm9keS5zdHlsZS5vdmVyZmxvdyA9ICJoaWRkZW4iOwoKZnVuY3Rpb24gJChpZCkgeyByZXR1cm4gcm9vdC5xdWVyeVNlbGVjdG9yKCIjIiArIGlkKTt9CnZhciB0b2FzdFRpbWVyID0gbnVsbDsKZnVuY3Rpb24gdG9hc3QobXNnKSB7CnZhciB0ID0gJCgiZXlyVG9hc3QiKTsKdC50ZXh0Q29udGVudCA9IG1zZzsKdC5jbGFzc0xpc3QuYWRkKCJzaG93Iik7CmNsZWFyVGltZW91dCh0b2FzdFRpbWVyKTsKdG9hc3RUaW1lciA9IHNldFRpbWVvdXQoZnVuY3Rpb24gKCkgeyB0LmNsYXNzTGlzdC5yZW1vdmUoInNob3ciKTt9LCAzODAwKTsKfQp3aW5kb3cuX19leW55UmVhZGVyVG9hc3QgPSB0b2FzdDsKd2luZG93Ll9fZXlueVJlYWRlclNob3dCYXJzID0gZnVuY3Rpb24gKCkgewpyb290LmNsYXNzTGlzdC5yZW1vdmUoImJhcnMtaGlkZGVuIik7CnRvYXN0KCLlt7LntpPlnKjplrHoroDku4vpnaLoo6HkuobjgILpu57jgIzljp/mlofnq6DjgI3lj6/ku6Xlm57liLAgRVlOWSDpoIHpnaLjgIIiKTsKfTsKCmZ1bmN0aW9uIGNoYXB0ZXIoKSB7IHJldHVybiBib29rLmNoYXB0ZXJzW2N1ckNoYXB0ZXJdO30KZnVuY3Rpb24gc2V0dGluZ3NTaWcoKSB7CnJldHVybiBbc2V0dGluZ3MuZm9udFNpemUsIHNldHRpbmdzLmxpbmVIZWlnaHQsIHNldHRpbmdzLmZvbnQsCndpbmRvdy5pbm5lcldpZHRoLCB3aW5kb3cuaW5uZXJIZWlnaHRdLmpvaW4oInwiKTsKfQpmdW5jdGlvbiBhcHBseVNldHRpbmdzKCkgewpyb290LnNldEF0dHJpYnV0ZSgiZGF0YS10aGVtZSIsIHNldHRpbmdzLnRoZW1lKTsKWyJleXJTY3JvbGxDb250ZW50IiwgImV5clBhZ2VDb250ZW50Il0uZm9yRWFjaChmdW5jdGlvbiAoaWQpIHsKdmFyIGVsID0gJChpZCk7CmVsLmNsYXNzTmFtZSA9ICJleXItY29udGVudCBmb250LSIgKyBzZXR0aW5ncy5mb250OwplbC5zdHlsZS5mb250U2l6ZSA9IHNldHRpbmdzLmZvbnRTaXplICsgInB4IjsKZWwuc3R5bGUubGluZUhlaWdodCA9IHNldHRpbmdzLmxpbmVIZWlnaHQ7Cn0pOwpbWyJleXJTZXRNb2RlIiwgc2V0dGluZ3MubW9kZV0sIFsiZXlyU2V0Rm9udCIsIHNldHRpbmdzLmZvbnRdLCBbImV5clNldFRoZW1lIiwgc2V0dGluZ3MudGhlbWVdXQouZm9yRWFjaChmdW5jdGlvbiAocGFpcikgewpBcnJheS5wcm90b3R5cGUuZm9yRWFjaC5jYWxsKCQocGFpclswXSkucXVlcnlTZWxlY3RvckFsbCgiYnV0dG9uIiksIGZ1bmN0aW9uIChiKSB7CmIuc2V0QXR0cmlidXRlKCJhcmlhLXByZXNzZWQiLCBiLmdldEF0dHJpYnV0ZSgiZGF0YS12IikgPT09IHBhaXJbMV0/ICJ0cnVlIjogImZhbHNlIik7Cn0pOwp9KTsKJCgiZXlyRm9udFZhbCIpLnRleHRDb250ZW50ID0gc2V0dGluZ3MuZm9udFNpemUgKyAiIHB4IjsKJCgiZXlyTGhWYWwiKS50ZXh0Q29udGVudCA9IHNldHRpbmdzLmxpbmVIZWlnaHQudG9GaXhlZCgyKS5yZXBsYWNlKC8wJC8sICIiKTsKJCgiZXlyU2Nyb2xsIikuaGlkZGVuID0gc2V0dGluZ3MubW9kZSE9PSAic2Nyb2xsIjsKJCgiZXlyUGFnZVdyYXAiKS5oaWRkZW4gPSBzZXR0aW5ncy5tb2RlIT09ICJwYWdlIjsKfQpmdW5jdGlvbiBjdXJyZW50RnJhY3Rpb24oKSB7CnZhciB3aXRoaW4gPSAwOwppZiAoc2V0dGluZ3MubW9kZSA9PT0gInBhZ2UiKSB7CnZhciBwYWdlcyA9IHBhZ2luYXRlKGNoYXB0ZXIoKSk7CndpdGhpbiA9IHBhZ2VzLmxlbmd0aD8gKGN1clBhZ2UgKyAxKSAvIHBhZ2VzLmxlbmd0aDogMTsKfSBlbHNlIHsKdmFyIHNjID0gJCgiZXlyU2Nyb2xsIik7CnZhciBtYXggPSBzYy5zY3JvbGxIZWlnaHQgLSBzYy5jbGllbnRIZWlnaHQ7CndpdGhpbiA9IG1heCA+IDA/IE1hdGgubWluKDEsIHNjLnNjcm9sbFRvcCAvIG1heCk6IDE7Cn0KcmV0dXJuIChjdXJDaGFwdGVyICsgd2l0aGluKSAvIGJvb2suY2hhcHRlcnMubGVuZ3RoOwp9CnZhciBzYXZlVGltZXIgPSBudWxsOwpmdW5jdGlvbiBzYXZlUHJvZ3Jlc3MoaW1tZWRpYXRlKSB7CmZ1bmN0aW9uIHdyaXRlKCkgewp2YXIgc2MgPSAkKCJleXJTY3JvbGwiKTsKdmFyIG1heCA9IHNjLnNjcm9sbEhlaWdodCAtIHNjLmNsaWVudEhlaWdodDsKbHNTZXQoUFJPR1JFU1NfS0VZLCB7CmNoYXB0ZXI6IGN1ckNoYXB0ZXIsCnBhZ2U6IGN1clBhZ2UsCnNjcm9sbDogc2V0dGluZ3MubW9kZSA9PT0gInNjcm9sbCIgJiYgbWF4ID4gMD8gc2Muc2Nyb2xsVG9wIC8gbWF4OiAoc2F2ZWRQcm9ncmVzcy5zY3JvbGwgfHwgMCksCnBlcmNlbnQ6IGN1cnJlbnRGcmFjdGlvbigpLAp1cGRhdGVkQXQ6IERhdGUubm93KCkKfSk7Cn0KaWYgKGltbWVkaWF0ZSkgeyBjbGVhclRpbWVvdXQoc2F2ZVRpbWVyKTsgd3JpdGUoKTsgcmV0dXJuO30KY2xlYXJUaW1lb3V0KHNhdmVUaW1lcik7CnNhdmVUaW1lciA9IHNldFRpbWVvdXQod3JpdGUsIDUwMCk7Cn0KZnVuY3Rpb24gdXBkYXRlUHJvZ3Jlc3NVSSgpIHsKdmFyIHBjdCA9IE1hdGgucm91bmQoY3VycmVudEZyYWN0aW9uKCkgKiAxMDApOwp2YXIgdGV4dCA9ICLnrKwgIiArIChjdXJDaGFwdGVyICsgMSkgKyAiIC8gIiArIGJvb2suY2hhcHRlcnMubGVuZ3RoICsgIiDnq6Djg7siICsgcGN0ICsgIiUiOwppZiAoc2V0dGluZ3MubW9kZSA9PT0gInBhZ2UiKSB7CnRleHQgKz0gIuODu+acrOeroCAiICsgKGN1clBhZ2UgKyAxKSArICIgLyAiICsgcGFnaW5hdGUoY2hhcHRlcigpKS5sZW5ndGggKyAiIOmggSI7Cn0KJCgiZXlyUHJvZ3Jlc3MiKS50ZXh0Q29udGVudCA9IHRleHQ7CiQoImV5clByZXZDaCIpLmRpc2FibGVkID0gY3VyQ2hhcHRlciA9PT0gMDsKJCgiZXlyTmV4dENoIikuZGlzYWJsZWQgPSBjdXJDaGFwdGVyID49IGJvb2suY2hhcHRlcnMubGVuZ3RoIC0gMTsKfQpmdW5jdGlvbiBwYXJhc0h0bWwocGFyYXMpIHsKcmV0dXJuIHBhcmFzLm1hcChmdW5jdGlvbiAocCkgeyByZXR1cm4gIjxwPiIgKyBlc2MocCkgKyAiPC9wPiI7fSkuam9pbigiIik7Cn0KZnVuY3Rpb24gcmVuZGVyQ2hhcHRlcihvcHRzKSB7Cm9wdHMgPSBvcHRzIHx8IHt9OwokKCJleXJCb29rVGl0bGUiKS50ZXh0Q29udGVudCA9IGJvb2sudGl0bGU7CiQoImV5ckNoYXB0ZXJUaXRsZSIpLnRleHRDb250ZW50ID0gY2hhcHRlcigpLnRpdGxlOwppZiAoc2V0dGluZ3MubW9kZSA9PT0gInNjcm9sbCIpIHsKdmFyIGNoID0gY2hhcHRlcigpOwp2YXIgaXNMYXN0ID0gY3VyQ2hhcHRlciA+PSBib29rLmNoYXB0ZXJzLmxlbmd0aCAtIDE7CnZhciBodG1sID0gJzxoMiBjbGFzcz0iZXlyLWNoYXB0ZXItdGl0bGUiPicgKyBlc2MoY2gudGl0bGUpICsgIjwvaDI+IiArIHBhcmFzSHRtbChjaC5wYXJhcyk7Cmh0bWwgKz0gJzxkaXYgY2xhc3M9ImV5ci1jaGFwdGVyLW5hdiI+JyArCic8YnV0dG9uIHR5cGU9ImJ1dHRvbiIgaWQ9ImV5clByZXZDaEJ0biIgJyArIChjdXJDaGFwdGVyID09PSAwPyAiZGlzYWJsZWQiOiAiIikgKyAiPuKAuSDkuIrkuIDnq6A8L2J1dHRvbj4iICsKJzxidXR0b24gdHlwZT0iYnV0dG9uIiBpZD0iZXlyTmV4dENoQnRuIiAnICsgKGlzTGFzdD8gImRpc2FibGVkIjogIiIpICsgIj7kuIvkuIDnq6Ag4oC6PC9idXR0b24+PC9kaXY+IjsKaWYgKGlzTGFzdCkgaHRtbCArPSAnPGRpdiBjbGFzcz0iZXlyLWVuZCI+5YWoIOabuCDlrow8L2Rpdj4nOwokKCJleXJTY3JvbGxDb250ZW50IikuaW5uZXJIVE1MID0gaHRtbDsKdmFyIHByZXYgPSAkKCJleXJQcmV2Q2hCdG4iKSwgbmV4dCA9ICQoImV5ck5leHRDaEJ0biIpOwppZiAocHJldikgcHJldi5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGZ1bmN0aW9uICgpIHsgZ290b0NoYXB0ZXIoY3VyQ2hhcHRlciAtIDEpO30pOwppZiAobmV4dCkgbmV4dC5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGZ1bmN0aW9uICgpIHsgZ290b0NoYXB0ZXIoY3VyQ2hhcHRlciArIDEpO30pOwp2YXIgc2MgPSAkKCJleXJTY3JvbGwiKTsKcmVxdWVzdEFuaW1hdGlvbkZyYW1lKGZ1bmN0aW9uICgpIHsKaWYgKG9wdHMucmVzdG9yZSAmJiBzYXZlZFByb2dyZXNzLnNjcm9sbCkgewp2YXIgbWF4ID0gc2Muc2Nyb2xsSGVpZ2h0IC0gc2MuY2xpZW50SGVpZ2h0OwpzYy5zY3JvbGxUb3AgPSBNYXRoLm1heCgwLCBzYXZlZFByb2dyZXNzLnNjcm9sbCAqIG1heCk7Cn0gZWxzZSBpZiAob3B0cy50b0VuZCkgewpzYy5zY3JvbGxUb3AgPSBzYy5zY3JvbGxIZWlnaHQ7Cn0gZWxzZSB7CnNjLnNjcm9sbFRvcCA9IDA7Cn0KdXBkYXRlUHJvZ3Jlc3NVSSgpOwp9KTsKfSBlbHNlIHsKcmVuZGVyUGFnZUNoYXB0ZXIob3B0cyk7Cn0KdXBkYXRlUHJvZ3Jlc3NVSSgpOwp9CmZ1bmN0aW9uIGJsb2Nrc0h0bWwoYmxvY2tzKSB7CnJldHVybiBibG9ja3MubWFwKGZ1bmN0aW9uIChiKSB7CmlmIChiLnR5cGUgPT09ICJ0aXRsZSIpIHJldHVybiAnPGgyIGNsYXNzPSJleXItY2hhcHRlci10aXRsZSI+JyArIGVzYyhiLnRleHQpICsgIjwvaDI+IjsKcmV0dXJuICI8cCIgKyAoYi5pbmRlbnQ/ICIiOiAnIGNsYXNzPSJuby1pbmRlbnQiJykgKyAiPiIgKyBlc2MoYi50ZXh0KSArICI8L3A+IjsKfSkuam9pbigiIik7Cn0KZnVuY3Rpb24gcGFnaW5hdGUoY2gpIHsKdmFyIGtleSA9IGN1ckNoYXB0ZXIgKyAifCIgKyBzZXR0aW5nc1NpZygpOwppZiAocGFnZXNDYWNoZVtrZXldKSByZXR1cm4gcGFnZXNDYWNoZVtrZXldOwp2YXIgd3JhcCA9ICQoImV5clBhZ2VXcmFwIik7CnZhciBjb250ZW50ID0gJCgiZXlyUGFnZUNvbnRlbnQiKTsKdmFyIGNzID0gZ2V0Q29tcHV0ZWRTdHlsZShjb250ZW50KTsKdmFyIGF2YWlsSCA9IHdyYXAuY2xpZW50SGVpZ2h0IC0gcGFyc2VGbG9hdChjcy5wYWRkaW5nVG9wKSAtIHBhcnNlRmxvYXQoY3MucGFkZGluZ0JvdHRvbSk7CnZhciBpbm5lclcgPSBjb250ZW50LmNsaWVudFdpZHRoIC0gcGFyc2VGbG9hdChjcy5wYWRkaW5nTGVmdCkgLSBwYXJzZUZsb2F0KGNzLnBhZGRpbmdSaWdodCk7CnZhciBtZWFzdXJlciA9IGRvY3VtZW50LmNyZWF0ZUVsZW1lbnQoImFydGljbGUiKTsKbWVhc3VyZXIuY2xhc3NOYW1lID0gImV5ci1jb250ZW50IGZvbnQtIiArIHNldHRpbmdzLmZvbnQ7Cm1lYXN1cmVyLnN0eWxlLmNzc1RleHQgPSAicG9zaXRpb246YWJzb2x1dGU7bGVmdDotOTk5OTlweDt0b3A6MDt2aXNpYmlsaXR5OmhpZGRlbjtwYWRkaW5nOjA7bWFyZ2luOjA7d2lkdGg6IiArIGlubmVyVyArICJweCI7Cm1lYXN1cmVyLnN0eWxlLmZvbnRTaXplID0gc2V0dGluZ3MuZm9udFNpemUgKyAicHgiOwptZWFzdXJlci5zdHlsZS5saW5lSGVpZ2h0ID0gc2V0dGluZ3MubGluZUhlaWdodDsKcm9vdC5hcHBlbmRDaGlsZChtZWFzdXJlcik7CmZ1bmN0aW9uIGZpdHMoYmxvY2tzKSB7Cm1lYXN1cmVyLmlubmVySFRNTCA9IGJsb2Nrc0h0bWwoYmxvY2tzKTsKcmV0dXJuIG1lYXN1cmVyLnNjcm9sbEhlaWdodCA8PSBhdmFpbEggKyAyOwp9CnZhciBwYWdlcyA9IFtdOwp2YXIgY3VycmVudCA9IFt7IHR5cGU6ICJ0aXRsZSIsIHRleHQ6IGNoLnRpdGxlfV07CmZ1bmN0aW9uIGZsdXNoKCkgeyBpZiAoY3VycmVudC5sZW5ndGgpIHBhZ2VzLnB1c2goY3VycmVudCk7IGN1cnJlbnQgPSBbXTt9CmNoLnBhcmFzLmZvckVhY2goZnVuY3Rpb24gKHBhcmEpIHsKdmFyIHJlc3QgPSBwYXJhLCBpbmRlbnQgPSB0cnVlLCBndWFyZCA9IDA7CndoaWxlIChyZXN0Lmxlbmd0aCAmJiBndWFyZCsrIDwgNjApIHsKdmFyIHdob2xlID0geyB0eXBlOiAicCIsIHRleHQ6IHJlc3QsIGluZGVudDogaW5kZW50fTsKaWYgKGZpdHMoY3VycmVudC5jb25jYXQoW3dob2xlXSkpKSB7IGN1cnJlbnQucHVzaCh3aG9sZSk7IHJlc3QgPSAiIjsgYnJlYWs7fQp2YXIgbG8gPSAwLCBoaSA9IHJlc3QubGVuZ3RoOwp3aGlsZSAobG8gPCBoaSkgewp2YXIgbWlkID0gTWF0aC5jZWlsKChsbyArIGhpKSAvIDIpOwppZiAoZml0cyhjdXJyZW50LmNvbmNhdChbeyB0eXBlOiAicCIsIHRleHQ6IHJlc3Quc2xpY2UoMCwgbWlkKSwgaW5kZW50OiBpbmRlbnR9XSkpKSBsbyA9IG1pZDsKZWxzZSBoaSA9IG1pZCAtIDE7Cn0KaWYgKGxvIDwgMjQgJiYgY3VycmVudC5sZW5ndGgpIHsgZmx1c2goKTsgY29udGludWU7fQppZiAobG8gPT09IDApIGxvID0gTWF0aC5taW4ocmVzdC5sZW5ndGgsIDI0KTsKY3VycmVudC5wdXNoKHsgdHlwZTogInAiLCB0ZXh0OiByZXN0LnNsaWNlKDAsIGxvKSwgaW5kZW50OiBpbmRlbnR9KTsKcmVzdCA9IHJlc3Quc2xpY2UobG8pOwppbmRlbnQgPSBmYWxzZTsKZmx1c2goKTsKfQp9KTsKZmx1c2goKTsKbWVhc3VyZXIucmVtb3ZlKCk7CmlmICghcGFnZXMubGVuZ3RoKSBwYWdlcyA9IFtbeyB0eXBlOiAidGl0bGUiLCB0ZXh0OiBjaC50aXRsZX1dXTsKcGFnZXNDYWNoZVtrZXldID0gcGFnZXM7CnJldHVybiBwYWdlczsKfQpmdW5jdGlvbiByZW5kZXJQYWdlQ2hhcHRlcihvcHRzKSB7CnZhciBwYWdlcyA9IHBhZ2luYXRlKGNoYXB0ZXIoKSk7CmlmIChvcHRzICYmIG9wdHMudG9FbmQpIGN1clBhZ2UgPSBwYWdlcy5sZW5ndGggLSAxOwpjdXJQYWdlID0gTWF0aC5tYXgoMCwgTWF0aC5taW4oY3VyUGFnZSwgcGFnZXMubGVuZ3RoIC0gMSkpOwokKCJleXJQYWdlQ29udGVudCIpLmlubmVySFRNTCA9IGJsb2Nrc0h0bWwocGFnZXNbY3VyUGFnZV0pOwp1cGRhdGVQcm9ncmVzc1VJKCk7Cn0KZnVuY3Rpb24gcGFnZU5leHQoKSB7CnZhciBwYWdlcyA9IHBhZ2luYXRlKGNoYXB0ZXIoKSk7CmlmIChjdXJQYWdlIDwgcGFnZXMubGVuZ3RoIC0gMSkgewpjdXJQYWdlKys7CiQoImV5clBhZ2VDb250ZW50IikuaW5uZXJIVE1MID0gYmxvY2tzSHRtbChwYWdlc1tjdXJQYWdlXSk7CnVwZGF0ZVByb2dyZXNzVUkoKTsgc2F2ZVByb2dyZXNzKCk7Cn0gZWxzZSBpZiAoY3VyQ2hhcHRlciA8IGJvb2suY2hhcHRlcnMubGVuZ3RoIC0gMSkgZ290b0NoYXB0ZXIoY3VyQ2hhcHRlciArIDEpOwplbHNlIHRvYXN0KCLlt7LntpPmmK/mnIDlvozkuIDpoIHkuoYiKTsKfQpmdW5jdGlvbiBwYWdlUHJldigpIHsKaWYgKGN1clBhZ2UgPiAwKSB7CmN1clBhZ2UtLTsKdmFyIHBhZ2VzID0gcGFnaW5hdGUoY2hhcHRlcigpKTsKJCgiZXlyUGFnZUNvbnRlbnQiKS5pbm5lckhUTUwgPSBibG9ja3NIdG1sKHBhZ2VzW2N1clBhZ2VdKTsKdXBkYXRlUHJvZ3Jlc3NVSSgpOyBzYXZlUHJvZ3Jlc3MoKTsKfSBlbHNlIGlmIChjdXJDaGFwdGVyID4gMCkgZ290b0NoYXB0ZXIoY3VyQ2hhcHRlciAtIDEsIHsgdG9FbmQ6IHRydWV9KTsKZWxzZSB0b2FzdCgi5bey57aT5piv56ys5LiA6aCB5LqGIik7Cn0KZnVuY3Rpb24gZ290b0NoYXB0ZXIoaWR4LCBvcHRzKSB7CmlmIChpZHggPCAwIHx8IGlkeCA+PSBib29rLmNoYXB0ZXJzLmxlbmd0aCkgcmV0dXJuOwpjdXJDaGFwdGVyID0gaWR4OwpjdXJQYWdlID0gMDsKc2F2ZWRQcm9ncmVzcy5zY3JvbGwgPSAwOwpyb290LmNsYXNzTGlzdC5yZW1vdmUoImJhcnMtaGlkZGVuIik7CnJlbmRlckNoYXB0ZXIob3B0cyB8fCB7fSk7CnNhdmVQcm9ncmVzcyh0cnVlKTsKfQpmdW5jdGlvbiByZWZyZXNoQWZ0ZXJTZXR0aW5nKCkgewpsc1NldChTRVRUSU5HU19LRVksIHNldHRpbmdzKTsKaWYgKHNldHRpbmdzLm1vZGUgPT09ICJzY3JvbGwiKSB7CnZhciBzYyA9ICQoImV5clNjcm9sbCIpOwp2YXIgbWF4ID0gc2Muc2Nyb2xsSGVpZ2h0IC0gc2MuY2xpZW50SGVpZ2h0OwppZiAobWF4ID4gMCkgc2F2ZWRQcm9ncmVzcy5zY3JvbGwgPSBzYy5zY3JvbGxUb3AgLyBtYXg7Cn0KYXBwbHlTZXR0aW5ncygpOwpyZW5kZXJDaGFwdGVyKHsgcmVzdG9yZTogdHJ1ZX0pOwpzYXZlUHJvZ3Jlc3MoKTsKfQpmdW5jdGlvbiBjbG9zZVBhbmVscygpIHsKJCgiZXlyRHJhd2VyIikuY2xhc3NMaXN0LnJlbW92ZSgic2hvdyIpOwokKCJleXJTaGVldCIpLmNsYXNzTGlzdC5yZW1vdmUoInNob3ciKTsKJCgiZXlyU2NyaW0iKS5jbGFzc0xpc3QucmVtb3ZlKCJzaG93Iik7Cn0KCi8qIC0tLS0tLS0tLS0g5LqL5Lu2IC0tLS0tLS0tLS0gKi8KJCgiZXlyQmFjayIpLmFkZEV2ZW50TGlzdGVuZXIoImNsaWNrIiwgZnVuY3Rpb24gKCkgewpzYXZlUHJvZ3Jlc3ModHJ1ZSk7CmxvY2F0aW9uLnJlbG9hZCgpOwp9KTsKJCgiZXlyUHJldkNoIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoKSB7IGdvdG9DaGFwdGVyKGN1ckNoYXB0ZXIgLSAxKTt9KTsKJCgiZXlyTmV4dENoIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoKSB7IGdvdG9DaGFwdGVyKGN1ckNoYXB0ZXIgKyAxKTt9KTsKdmFyIHN1cHByZXNzVGFwVW50aWwgPSAwOwokKCJleXJUYXBOZXh0IikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoKSB7IGlmIChEYXRlLm5vdygpID49IHN1cHByZXNzVGFwVW50aWwpIHBhZ2VOZXh0KCk7fSk7CiQoImV5clRhcFByZXYiKS5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGZ1bmN0aW9uICgpIHsgaWYgKERhdGUubm93KCkgPj0gc3VwcHJlc3NUYXBVbnRpbCkgcGFnZVByZXYoKTt9KTsKJCgiZXlyVGFwQ2VudGVyIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoKSB7CmlmIChEYXRlLm5vdygpID49IHN1cHByZXNzVGFwVW50aWwpIHJvb3QuY2xhc3NMaXN0LnRvZ2dsZSgiYmFycy1oaWRkZW4iKTsKfSk7CnZhciB0b3VjaFN0YXJ0WCA9IG51bGwsIHRvdWNoU3RhcnRZID0gbnVsbDsKJCgiZXlyUGFnZVdyYXAiKS5hZGRFdmVudExpc3RlbmVyKCJ0b3VjaHN0YXJ0IiwgZnVuY3Rpb24gKGUpIHsKdG91Y2hTdGFydFggPSBlLmNoYW5nZWRUb3VjaGVzWzBdLmNsaWVudFg7CnRvdWNoU3RhcnRZID0gZS5jaGFuZ2VkVG91Y2hlc1swXS5jbGllbnRZOwp9LCB7IHBhc3NpdmU6IHRydWV9KTsKJCgiZXlyUGFnZVdyYXAiKS5hZGRFdmVudExpc3RlbmVyKCJ0b3VjaGVuZCIsIGZ1bmN0aW9uIChlKSB7CmlmICh0b3VjaFN0YXJ0WCA9PSBudWxsKSByZXR1cm47CnZhciBkeCA9IGUuY2hhbmdlZFRvdWNoZXNbMF0uY2xpZW50WCAtIHRvdWNoU3RhcnRYOwp2YXIgZHkgPSBlLmNoYW5nZWRUb3VjaGVzWzBdLmNsaWVudFkgLSB0b3VjaFN0YXJ0WTsKdG91Y2hTdGFydFggPSBudWxsOwppZiAoTWF0aC5hYnMoZHgpID4gNTYgJiYgTWF0aC5hYnMoZHgpID4gTWF0aC5hYnMoZHkpICogMS40KSB7CnN1cHByZXNzVGFwVW50aWwgPSBEYXRlLm5vdygpICsgNDAwOwppZiAoZHggPCAwKSBwYWdlTmV4dCgpOyBlbHNlIHBhZ2VQcmV2KCk7Cn0KfSwgeyBwYXNzaXZlOiB0cnVlfSk7CnZhciBsYXN0U2Nyb2xsVG9wID0gMDsKJCgiZXlyU2Nyb2xsIikuYWRkRXZlbnRMaXN0ZW5lcigic2Nyb2xsIiwgZnVuY3Rpb24gKCkgewp2YXIgc2MgPSAkKCJleXJTY3JvbGwiKTsKdmFyIHN0ID0gc2Muc2Nyb2xsVG9wOwppZiAoc3QgPiBsYXN0U2Nyb2xsVG9wICsgMjQgJiYgc3QgPiAxNDApIHJvb3QuY2xhc3NMaXN0LmFkZCgiYmFycy1oaWRkZW4iKTsKZWxzZSBpZiAoc3QgPCBsYXN0U2Nyb2xsVG9wIC0gMjQpIHJvb3QuY2xhc3NMaXN0LnJlbW92ZSgiYmFycy1oaWRkZW4iKTsKbGFzdFNjcm9sbFRvcCA9IHN0Owp1cGRhdGVQcm9ncmVzc1VJKCk7CnNhdmVQcm9ncmVzcygpOwp9LCB7IHBhc3NpdmU6IHRydWV9KTsKJCgiZXlyU2Nyb2xsQ29udGVudCIpLmFkZEV2ZW50TGlzdGVuZXIoImNsaWNrIiwgZnVuY3Rpb24gKGUpIHsKaWYgKGUudGFyZ2V0LmNsb3Nlc3QgJiYgZS50YXJnZXQuY2xvc2VzdCgiYnV0dG9uIikpIHJldHVybjsKaWYgKHdpbmRvdy5nZXRTZWxlY3Rpb24gJiYgU3RyaW5nKHdpbmRvdy5nZXRTZWxlY3Rpb24oKSkpIHJldHVybjsKcm9vdC5jbGFzc0xpc3QudG9nZ2xlKCJiYXJzLWhpZGRlbiIpOwp9KTsKJCgiZXlyU2NyaW0iKS5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGNsb3NlUGFuZWxzKTsKJCgiZXlyRHJhd2VyQ2xvc2UiKS5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGNsb3NlUGFuZWxzKTsKJCgiZXlyVG9jQnRuIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoKSB7CiQoImV5ckRyYXdlclRpdGxlIikudGV4dENvbnRlbnQgPSBib29rLnRpdGxlOwokKCJleXJUb2MiKS5pbm5lckhUTUwgPSBib29rLmNoYXB0ZXJzLm1hcChmdW5jdGlvbiAoYywgaSkgewpyZXR1cm4gJzxidXR0b24gdHlwZT0iYnV0dG9uIiBkYXRhLWNoPSInICsgaSArICciJyArIChpID09PSBjdXJDaGFwdGVyPyAnIGNsYXNzPSJjdXJyZW50Iic6ICIiKSArICI+IiArCic8c3BhbiBjbGFzcz0ibiI+JyArIChpICsgMSkgKyAiPC9zcGFuPjxzcGFuPiIgKyBlc2MoYy50aXRsZSkgKyAiPC9zcGFuPjwvYnV0dG9uPiI7Cn0pLmpvaW4oIiIpOwokKCJleXJTaGVldCIpLmNsYXNzTGlzdC5yZW1vdmUoInNob3ciKTsKJCgiZXlyRHJhd2VyIikuY2xhc3NMaXN0LmFkZCgic2hvdyIpOwokKCJleXJTY3JpbSIpLmNsYXNzTGlzdC5hZGQoInNob3ciKTsKdmFyIGN1ciA9ICQoImV5clRvYyIpLnF1ZXJ5U2VsZWN0b3IoIi5jdXJyZW50Iik7CmlmIChjdXIpIGN1ci5zY3JvbGxJbnRvVmlldyh7IGJsb2NrOiAiY2VudGVyIn0pOwp9KTsKJCgiZXlyVG9jIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoZSkgewp2YXIgYnRuID0gZS50YXJnZXQuY2xvc2VzdD8gZS50YXJnZXQuY2xvc2VzdCgiW2RhdGEtY2hdIik6IG51bGw7CmlmICghYnRuKSByZXR1cm47CmNsb3NlUGFuZWxzKCk7CmdvdG9DaGFwdGVyKE51bWJlcihidG4uZ2V0QXR0cmlidXRlKCJkYXRhLWNoIikpKTsKfSk7CiQoImV5clNldEJ0biIpLmFkZEV2ZW50TGlzdGVuZXIoImNsaWNrIiwgZnVuY3Rpb24gKCkgewokKCJleXJEcmF3ZXIiKS5jbGFzc0xpc3QucmVtb3ZlKCJzaG93Iik7CiQoImV5clNoZWV0IikuY2xhc3NMaXN0LmFkZCgic2hvdyIpOwokKCJleXJTY3JpbSIpLmNsYXNzTGlzdC5hZGQoInNob3ciKTsKfSk7CiQoImV5clNldE1vZGUiKS5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGZ1bmN0aW9uIChlKSB7CnZhciBiID0gZS50YXJnZXQuY2xvc2VzdD8gZS50YXJnZXQuY2xvc2VzdCgiYnV0dG9uW2RhdGEtdl0iKTogbnVsbDsKaWYgKCFiIHx8IHNldHRpbmdzLm1vZGUgPT09IGIuZ2V0QXR0cmlidXRlKCJkYXRhLXYiKSkgcmV0dXJuOwppZiAoc2V0dGluZ3MubW9kZSA9PT0gInBhZ2UiKSB7CnZhciBwYWdlcyA9IHBhZ2luYXRlKGNoYXB0ZXIoKSk7CnNhdmVkUHJvZ3Jlc3Muc2Nyb2xsID0gcGFnZXMubGVuZ3RoID4gMT8gY3VyUGFnZSAvIChwYWdlcy5sZW5ndGggLSAxKTogMDsKfQpzZXR0aW5ncy5tb2RlID0gYi5nZXRBdHRyaWJ1dGUoImRhdGEtdiIpOwpsc1NldChTRVRUSU5HU19LRVksIHNldHRpbmdzKTsKYXBwbHlTZXR0aW5ncygpOwppZiAoc2V0dGluZ3MubW9kZSA9PT0gInBhZ2UiKSB7CnZhciBwZ3MgPSBwYWdpbmF0ZShjaGFwdGVyKCkpOwp2YXIgZnJhYyA9IHNhdmVkUHJvZ3Jlc3Muc2Nyb2xsIHx8IDA7CmN1clBhZ2UgPSBNYXRoLm1heCgwLCBNYXRoLm1pbihwZ3MubGVuZ3RoIC0gMSwgTWF0aC5yb3VuZChmcmFjICogKHBncy5sZW5ndGggLSAxKSkpKTsKcmVuZGVyUGFnZUNoYXB0ZXIoe30pOwp9IGVsc2UgewpyZW5kZXJDaGFwdGVyKHsgcmVzdG9yZTogdHJ1ZX0pOwp9CnVwZGF0ZVByb2dyZXNzVUkoKTsgc2F2ZVByb2dyZXNzKCk7Cn0pOwokKCJleXJGb250TWludXMiKS5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGZ1bmN0aW9uICgpIHsKc2V0dGluZ3MuZm9udFNpemUgPSBNYXRoLm1heCgxNCwgc2V0dGluZ3MuZm9udFNpemUgLSAxKTsgcmVmcmVzaEFmdGVyU2V0dGluZygpOwp9KTsKJCgiZXlyRm9udFBsdXMiKS5hZGRFdmVudExpc3RlbmVyKCJjbGljayIsIGZ1bmN0aW9uICgpIHsKc2V0dGluZ3MuZm9udFNpemUgPSBNYXRoLm1pbigzMCwgc2V0dGluZ3MuZm9udFNpemUgKyAxKTsgcmVmcmVzaEFmdGVyU2V0dGluZygpOwp9KTsKJCgiZXlyTGhNaW51cyIpLmFkZEV2ZW50TGlzdGVuZXIoImNsaWNrIiwgZnVuY3Rpb24gKCkgewpzZXR0aW5ncy5saW5lSGVpZ2h0ID0gTWF0aC5tYXgoMS40LCBNYXRoLnJvdW5kKChzZXR0aW5ncy5saW5lSGVpZ2h0IC0gMC4xKSAqIDEwKSAvIDEwKTsKcmVmcmVzaEFmdGVyU2V0dGluZygpOwp9KTsKJCgiZXlyTGhQbHVzIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoKSB7CnNldHRpbmdzLmxpbmVIZWlnaHQgPSBNYXRoLm1pbigyLjYsIE1hdGgucm91bmQoKHNldHRpbmdzLmxpbmVIZWlnaHQgKyAwLjEpICogMTApIC8gMTApOwpyZWZyZXNoQWZ0ZXJTZXR0aW5nKCk7Cn0pOwokKCJleXJTZXRGb250IikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoZSkgewp2YXIgYiA9IGUudGFyZ2V0LmNsb3Nlc3Q/IGUudGFyZ2V0LmNsb3Nlc3QoImJ1dHRvbltkYXRhLXZdIik6IG51bGw7CmlmICghYikgcmV0dXJuOwpzZXR0aW5ncy5mb250ID0gYi5nZXRBdHRyaWJ1dGUoImRhdGEtdiIpOyByZWZyZXNoQWZ0ZXJTZXR0aW5nKCk7Cn0pOwokKCJleXJTZXRUaGVtZSIpLmFkZEV2ZW50TGlzdGVuZXIoImNsaWNrIiwgZnVuY3Rpb24gKGUpIHsKdmFyIGIgPSBlLnRhcmdldC5jbG9zZXN0PyBlLnRhcmdldC5jbG9zZXN0KCJidXR0b25bZGF0YS12XSIpOiBudWxsOwppZiAoIWIpIHJldHVybjsKc2V0dGluZ3MudGhlbWUgPSBiLmdldEF0dHJpYnV0ZSgiZGF0YS12Iik7CmxzU2V0KFNFVFRJTkdTX0tFWSwgc2V0dGluZ3MpOwphcHBseVNldHRpbmdzKCk7Cn0pOwp2YXIgcmVzaXplVGltZXIgPSBudWxsOwp3aW5kb3cuYWRkRXZlbnRMaXN0ZW5lcigicmVzaXplIiwgZnVuY3Rpb24gKCkgewppZiAoc2V0dGluZ3MubW9kZSE9PSAicGFnZSIpIHJldHVybjsKY2xlYXJUaW1lb3V0KHJlc2l6ZVRpbWVyKTsKcmVzaXplVGltZXIgPSBzZXRUaW1lb3V0KGZ1bmN0aW9uICgpIHsgcmVuZGVyUGFnZUNoYXB0ZXIoe30pO30sIDIwMCk7Cn0pOwoKLyogLS0tLS0tLS0tLSDlrZjliLDplrHoroDlmajmm7jmnrYgLS0tLS0tLS0tLSAqLwpmdW5jdGlvbiBjb3B5UGF5bG9hZCh3aHksIGFmdGVyKSB7CnZhciBwYXlsb2FkID0gewp0eXBlOiAiZXlueS1yZWFkZXItaW1wb3J0IiwgdmVyc2lvbjogMSwKdGl0bGU6IGJvb2sudGl0bGUsIGF1dGhvcjogYm9vay5hdXRob3IsCnNvdXJjZVVybDogYm9vay5zb3VyY2VVcmwsIHBvc3RzOiBib29rLnBvc3RzCn07CnZhciB0ZXh0ID0gSlNPTi5zdHJpbmdpZnkocGF5bG9hZCk7CmZ1bmN0aW9uIGRvbmUoKSB7CmlmIChhZnRlcikgeyBhZnRlcigpOyByZXR1cm47fQp0b2FzdCh3aHkgKyAi5pO35Y+W6LOH5paZ5bey6KSH6KO977ya5omT6ZaL6Zax6K6A5Zmo77yM5Yiw44CM6LK85paH5a2X44CN5YiG6aCB6LK85LiK5Lim5oyJ5Yyv5YWl77yM5bCx5pyD5LiK5pu45p6244CCIik7Cn0KaWYgKG5hdmlnYXRvci5jbGlwYm9hcmQgJiYgbmF2aWdhdG9yLmNsaXBib2FyZC53cml0ZVRleHQpIHsKbmF2aWdhdG9yLmNsaXBib2FyZC53cml0ZVRleHQodGV4dCkudGhlbihkb25lKS5jYXRjaChmdW5jdGlvbiAoKSB7IGxlZ2FjeUNvcHkodGV4dCk7IGRvbmUoKTt9KTsKfSBlbHNlIHsgbGVnYWN5Q29weSh0ZXh0KTsgZG9uZSgpO30KfQpmdW5jdGlvbiBsZWdhY3lDb3B5KHRleHQpIHsKdmFyIHRhID0gZG9jdW1lbnQuY3JlYXRlRWxlbWVudCgidGV4dGFyZWEiKTsKdGEudmFsdWUgPSB0ZXh0Owp0YS5zdHlsZS5jc3NUZXh0ID0gInBvc2l0aW9uOmZpeGVkO29wYWNpdHk6MCI7CmRvY3VtZW50LmJvZHkuYXBwZW5kQ2hpbGQodGEpOwp0YS5zZWxlY3QoKTsKdHJ5IHsgZG9jdW1lbnQuZXhlY0NvbW1hbmQoImNvcHkiKTt9IGNhdGNoIChlKSB7fQpkb2N1bWVudC5ib2R5LnJlbW92ZUNoaWxkKHRhKTsKfQokKCJleXJTYXZlIikuYWRkRXZlbnRMaXN0ZW5lcigiY2xpY2siLCBmdW5jdGlvbiAoKSB7CnNhdmVQcm9ncmVzcyh0cnVlKTsKaWYgKCFyZWFkZXJVcmwpIHsgY29weVBheWxvYWQoIuaJvuS4jeWIsOmWseiugOWZqOe2suWdgOOAgiIpOyByZXR1cm47fQovKiDmiYvmqZ/vvJrmlrDliIbpoIHmnIPooqvlh43ntZDvvIxwb3N0TWVzc2FnZSDpgIHkuI3liLDvvJvmlLnnlKjliarosrznsL/vvIvlkIzliIbpoIHot7PovYnvvIwKICAg6KSH6KO955m855Sf5Zyo6YCZ5qyh6bue5pOK55qE5omL5Yui6KOh77yM5oiQ5Yqf546H5pyA6auYICovCmlmICh3aW5kb3cubWF0Y2hNZWRpYSAmJiB3aW5kb3cubWF0Y2hNZWRpYSgiKHBvaW50ZXI6IGNvYXJzZSkiKS5tYXRjaGVzKSB7CnRvYXN0KCLmraPlnKjopIfoo73mk7flj5bos4fmlpnkuKbliY3lvoDplrHoroDlmajmm7jmnrbigKYiKTsKY29weVBheWxvYWQoIiIsIGZ1bmN0aW9uICgpIHsKbG9jYXRpb24uaHJlZiA9IHJlYWRlclVybC5yZXBsYWNlKC8jLiokLywgIiIpICsgIiNpbXBvcnQtcGFzdGUiOwp9KTsKcmV0dXJuOwp9CnZhciB3aW4gPSBudWxsOwp0cnkgeyB3aW4gPSB3aW5kb3cub3BlbihyZWFkZXJVcmwsICJleW55UmVhZGVyIik7fSBjYXRjaCAoZSkgeyB3aW4gPSBudWxsO30KaWYgKCF3aW4pIHsgY29weVBheWxvYWQoIumWseiugOWZqOWIhumggeiiq+eAj+imveWZqOaTi+S4i+S6huOAgiIpOyByZXR1cm47fQp2YXIgcGF5bG9hZCA9IHsKdHlwZTogImV5bnktcmVhZGVyLWltcG9ydCIsIHZlcnNpb246IDEsCnRpdGxlOiBib29rLnRpdGxlLCBhdXRob3I6IGJvb2suYXV0aG9yLApzb3VyY2VVcmw6IGJvb2suc291cmNlVXJsLCBwb3N0czogYm9vay5wb3N0cwp9Owp0b2FzdCgi5q2j5Zyo5oqK44CKIiArIGJvb2sudGl0bGUgKyAi44CL6YCB5Yiw6Zax6K6A5Zmo5pu45p624oCmIik7CnZhciBhY2tlZCA9IGZhbHNlLCB0cmllcyA9IDA7CmZ1bmN0aW9uIG9uTXNnKGUpIHsKaWYgKGUuZGF0YSAmJiBlLmRhdGEudHlwZSA9PT0gImV5bnktcmVhZGVyLWFjayIpIHsKYWNrZWQgPSB0cnVlOwp3aW5kb3cucmVtb3ZlRXZlbnRMaXN0ZW5lcigibWVzc2FnZSIsIG9uTXNnKTsKdG9hc3QoIuW3suWtmOS4iuabuOaetu+8geWIh+aPm+WIsOmWseiugOWZqOWIhumggeWwseiDveaOpeiRl+eci+OAgiIpOwp9Cn0Kd2luZG93LmFkZEV2ZW50TGlzdGVuZXIoIm1lc3NhZ2UiLCBvbk1zZyk7CnZhciB0aW1lciA9IHNldEludGVydmFsKGZ1bmN0aW9uICgpIHsKaWYgKGFja2VkKSB7IGNsZWFySW50ZXJ2YWwodGltZXIpOyByZXR1cm47fQp0cmllcysrOwppZiAodHJpZXMgPiA0MCkgewpjbGVhckludGVydmFsKHRpbWVyKTsKd2luZG93LnJlbW92ZUV2ZW50TGlzdGVuZXIoIm1lc3NhZ2UiLCBvbk1zZyk7CmNvcHlQYXlsb2FkKCLplrHoroDlmajmspLmnInlm57mh4njgIIiKTsKcmV0dXJuOwp9CnRyeSB7IHdpbi5wb3N0TWVzc2FnZShwYXlsb2FkLCByZWFkZXJPcmlnaW4pO30gY2F0Y2ggKGUpIHt9Cn0sIDUwMCk7Cn0pOwoKYXBwbHlTZXR0aW5ncygpOwpyZW5kZXJDaGFwdGVyKHsgcmVzdG9yZTogdHJ1ZX0pOwppZiAoc2F2ZWRQcm9ncmVzcy5jaGFwdGVyIHx8IHNhdmVkUHJvZ3Jlc3Muc2Nyb2xsKSB7CnRvYXN0KCLlt7LmjqXnuozkuIrmrKHpgLLluqbvvJrnrKwgIiArIChjdXJDaGFwdGVyICsgMSkgKyAiIOeroOOAgiIpOwp9Cn0KfSkoKTsK from the reader
+      URL: the public share URL gained an extra path segment
+      after republication, the stored reader URL no longer
+      matched, the script 404'd and the banner said 載入失敗.
+   Fix: the bookmarklet now embeds the whole extractor
+   (eynyBmMain below, serialized with toString; ~6k chars so
+   mobile bookmark fields do not truncate it). It loads
+   nothing from the reader origin, so share-URL changes cannot
+   break extraction. Extracted posts are copied to the
+   clipboard and the tab jumps to the reader import landing;
+   the reader URL is embedded only as that jump target. The embedded source avoids
+   literal #, ? and % entirely (rgb() colors, no ternary, vw
+   units, charCode for % and #), and encodeBookmarklet
+   percent-encodes the remaining URL-hostile characters
+   (< > " backslash), so the bookmark survives being saved,
+   copied and executed on mobile Chrome. */
+function toBookmarklet(raw){
+  return "javascript:" + encodeURIComponent(raw);
+}
+function encodeBookmarklet(raw){
+  return "javascript:" + raw.replace(/[#?%<>"\\]/g, function(c){
+    return "%" + c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0");
+  });
+}
+
+/* The function below is never called on this page. It is
+   serialized into the bookmarklet and runs on the EYNY article
+   page, in the user's logged-in browser. Chapter splitting
+   and the reading UI live on the reader side (makeBook), so
+   this stays small. Keep it free of literal #, ? and %
+   characters and of double quotes. */
+function eynyBmMain(readerUrl){
+function T(c,a,b){if(c)return a;return b}
+var HASH=String.fromCharCode(35);
+var threadUrl=location.protocol+'//'+location.host+location.pathname+location.search;
+function banner(text,bg){
+var d=document.getElementById('eynyBmLoad');
+if(!d){d=document.createElement('div');d.id='eynyBmLoad';document.body.appendChild(d)}
+d.textContent=text;
+d.style.cssText='position:fixed;left:0;right:0;top:24px;margin-left:auto;margin-right:auto;width:fit-content;max-width:90vw;z-index:2147483647;padding:14px 20px;border-radius:12px;font-size:15px;line-height:1.7;font-family:sans-serif;text-align:center;box-shadow:0 12px 32px rgba(0,0,0,.35);background:'+bg+';color:rgb(253,243,236)';
+return d;
+}
+if(window.__eynyReaderActive){if(window.__eynyReaderShowBars)window.__eynyReaderShowBars();return}
+if(!/(^|\.)eyny\.com$/i.test(location.hostname)){
+var w=banner('小工具已啟動，但這不是 EYNY 頁面。請先打開 EYNY 的小說文章頁，再執行一次書籤。','rgb(147,51,31)');
+setTimeout(function(){if(w.parentNode)w.parentNode.removeChild(w)},6000);
+return;
+}
+banner('擷取小工具啟動中…','rgb(23,48,44)');
+function nodeText(node){
+var clone=node.cloneNode(true),i,list;
+list=clone.querySelectorAll('script,style,iframe,object,embed,form,button,.pstatus,.modact,.ignore_js_op,.attach_nopermission,.tattl');
+for(i=0;i<list.length;i++)if(list[i].parentNode)list[i].parentNode.removeChild(list[i]);
+list=clone.querySelectorAll('br');
+for(i=0;i<list.length;i++)list[i].parentNode.replaceChild(document.createTextNode('\n'),list[i]);
+list=clone.querySelectorAll('p,div,li,tr,h1,h2,h3,h4,blockquote');
+for(i=0;i<list.length;i++)list[i].appendChild(document.createTextNode('\n'));
+list=clone.querySelectorAll('img');
+for(i=0;i<list.length;i++)if(list[i].parentNode)list[i].parentNode.removeChild(list[i]);
+return clone.textContent||'';
+}
+function parseDoc(doc){
+var titleEl=doc.getElementById('thread_subject')||doc.querySelector('h1');
+var title='';
+if(titleEl)title=titleEl.textContent.replace(/\s+/g,' ').trim();
+if(!title&&doc.title)title=doc.title.replace(/\s*[-|_]+\s*伊莉.*$/,'').replace(/\s*[-|_]+\s*EYNY.*$/i,'').trim();
+var els=[],list=doc.getElementById('postlist'),i,el;
+if(list){for(i=0;i<list.children.length;i++){el=list.children[i];if(el.id&&el.id.indexOf('post_')===0)els.push(el)}}
+if(!els.length){
+var tfs=doc.getElementsByClassName('t_f'),seenEls=[];
+for(i=0;i<tfs.length;i++){
+el=tfs[i];
+while(el&&el!==doc.body&&!(el.id&&el.id.indexOf('post_')===0))el=el.parentNode;
+if(!el||el===doc.body)el=tfs[i];
+if(seenEls.indexOf(el)<0){seenEls.push(el);els.push(el)}
+}
+}
+var posts=[];
+els.forEach(function(el){
+var content=null;
+if(el.getElementsByClassName)content=el.getElementsByClassName('t_f')[0]||el.getElementsByClassName('t_fsz')[0]||el.getElementsByClassName('message')[0];
+if(!content&&el.className&&String(el.className).indexOf('t_f')>=0)content=el;
+if(!content)return;
+var author='';
+if(el.getElementsByClassName){
+var xw=el.getElementsByClassName('xw1'),xi;
+for(xi=0;xi<xw.length;xi++){if(xw[xi].textContent.trim()){author=xw[xi].textContent.trim();break}}
+if(!author){
+var authBox=el.getElementsByClassName('authi')[0];
+if(authBox){var as=authBox.getElementsByTagName('a'),ai;for(ai=0;ai<as.length;ai++){if(as[ai].textContent.trim()){author=as[ai].textContent.trim();break}}}
+}
+}
+var text=nodeText(content);
+if(text.replace(/\s/g,'').length<10)return;
+posts.push({author:author,text:text});
+});
+var nextUrl=null,links=doc.getElementsByTagName('a');
+for(i=0;i<links.length;i++){
+if((' '+links[i].className+' ').indexOf(' nxt ')>=0){nextUrl=links[i].getAttribute('href');break}
+}
+return {title:title,posts:posts,nextUrl:nextUrl};
+}
+var cancelled=false;
+var loadBanner=document.getElementById('eynyBmLoad');
+if(loadBanner&&loadBanner.parentNode)loadBanner.parentNode.removeChild(loadBanner);
+var overlay=document.createElement('div');
+overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;background:rgba(16,29,27,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:sans-serif';
+overlay.innerHTML='<div style=background:rgb(246,239,221);color:rgb(44,38,32);border-radius:16px;padding:26px 24px;max-width:380px;width:92vw;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.4)>'+
+'<div style=font-size:19px;font-weight:700;margin-bottom:10px>擷取小說中</div>'+
+'<div id=eynyBmStatus style=font-size:14.5px;line-height:1.8;color:rgb(92,83,68);white-space:pre-line>準備中…</div>'+
+'<button id=eynyBmCancel style=margin-top:18px;border:1.5px solid rgb(201,185,143);background:none;color:rgb(92,83,68);border-radius:10px;padding:10px 22px;font-size:14.5px;min-height:44px>取消</button></div>';
+document.body.appendChild(overlay);
+var statusEl=document.getElementById('eynyBmStatus'),cancelBtn=document.getElementById('eynyBmCancel');
+function setStatus(s){statusEl.textContent=s}
+function closeOverlay(){if(overlay.parentNode)overlay.parentNode.removeChild(overlay)}
+function failOverlay(msg){setStatus(msg);cancelBtn.textContent='關閉';cancelBtn.onclick=closeOverlay}
+cancelBtn.onclick=function(){cancelled=true;setStatus('取消中…')};
+function copyText(text){
+return new Promise(function(resolve,reject){
+function legacy(){
+var ta=document.createElement('textarea');
+ta.value=text;
+ta.style.cssText='position:fixed;opacity:0';
+document.body.appendChild(ta);
+ta.select();
+var ok=false;
+try{ok=document.execCommand('copy')}catch(e){}
+document.body.removeChild(ta);
+if(ok)resolve();else reject(new Error('copy failed'));
+}
+if(navigator.clipboard&&navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(resolve).catch(legacy);
+}else legacy();
+});
+}
+function finish(payload){
+var text=JSON.stringify(payload);
+function go(){
+if(readerUrl){location.assign(readerUrl.split(HASH)[0]+HASH+'import-paste');return}
+setStatus('擷取完成，資料已複製。\n請打開閱讀器，到「貼文字」分頁貼上並按匯入，就會上書架。');
+cancelBtn.textContent='關閉';
+cancelBtn.onclick=closeOverlay;
+}
+setStatus('擷取完成，正在複製並前往閱讀器…');
+copyText(text).then(go).catch(function(){
+setStatus('擷取完成（共 '+payload.posts.length+' 樓）。\n按下面按鈕複製擷取資料'+T(readerUrl,'並前往閱讀器書架','，再到閱讀器「貼文字」分頁貼上匯入')+'。');
+cancelBtn.textContent=T(readerUrl,'複製並前往閱讀器','複製擷取資料');
+cancelBtn.onclick=function(){
+copyText(text).then(go).catch(function(){
+setStatus('自動複製被瀏覽器擋下了。請長按下面文字框全選複製，再到閱讀器「貼文字」分頁貼上匯入。');
+cancelBtn.textContent='關閉';
+cancelBtn.onclick=closeOverlay;
+var ta=document.createElement('textarea');
+ta.value=text;
+ta.style.cssText='width:300px;max-width:78vw;height:120px;margin-top:14px;font-size:12px';
+overlay.firstChild.appendChild(ta);
+ta.focus();ta.select();
+});
+};
+});
+}
+var LOGIN_RE=/(您需要先登入|需要登入後|登入後才能|登入後查看|請先登入|本帖隱藏的內容需要|回覆後可見|回復後可見)/;
+async function collectAll(){
+var allPosts=[],title='',seen={},page=0,partial='',doc=document,url=threadUrl;
+/* always start from page 1, even if the bookmarklet was run
+   mid-thread, so early floors are not silently missing */
+var firstUrl=threadUrl.replace(/&page=\d+/,'&page=1');
+if(firstUrl!==threadUrl){
+try{
+var r0=await fetch(firstUrl,{credentials:'include'});
+if(r0.ok){doc=new DOMParser().parseFromString(await r0.text(),'text/html');url=firstUrl}
+}catch(e0){}
+}
+seen[url]=true;
+while(true){
+var data=parseDoc(doc);
+if(!title)title=data.title;
+allPosts=allPosts.concat(data.posts);
+page++;
+setStatus('已抓第 '+page+' 頁（共 '+allPosts.length+' 樓）'+T(data.nextUrl,'，繼續翻頁中…','，整理中…'));
+if(cancelled||!data.nextUrl||page>=200)break;
+var next=new URL(data.nextUrl,url).href;
+if(seen[next])break;
+seen[next]=true;
+await new Promise(function(r){setTimeout(r,300)});
+try{
+var resp=await fetch(next,{credentials:'include'});
+if(!resp.ok)throw new Error('HTTP '+resp.status);
+var html=await resp.text();
+doc=new DOMParser().parseFromString(html,'text/html');
+url=next;
+}catch(err){
+partial='第 '+(page+1)+' 頁抓取失敗（'+((err&&err.message)||'網路錯誤')+'），先匯入已抓到的部分。';
+break;
+}
+}
+return {allPosts:allPosts,title:title,partial:partial};
+}
+setStatus('開始擷取…');
+collectAll().then(function(res){
+var allPosts=res.allPosts;
+/* OP = author with the most text overall, not first on the page.
+   Keep short OP posts too; the reader sorts replies into an
+   appendix instead of the extractor silently dropping floors. */
+var totals={},op='',best=-1;
+allPosts.forEach(function(p){
+if(!p.author)return;
+totals[p.author]=(totals[p.author]||0)+p.text.length;
+if(totals[p.author]>best){best=totals[p.author];op=p.author}
+});
+var chosen=T(op,allPosts.filter(function(p){return p.author===op}),allPosts);
+if(!chosen.length)chosen=allPosts;
+var seenText={},dedup=[];
+chosen.forEach(function(p){if(seenText[p.text])return;seenText[p.text]=1;dedup.push(p)});
+chosen=dedup;
+var texts=chosen.map(function(p){return p.text});
+var joined=texts.join('\n');
+if(cancelled&&!texts.length){closeOverlay();return}
+if(!texts.length||joined.replace(/\s/g,'').length<100||(LOGIN_RE.test(joined)&&joined.replace(/\s/g,'').length<600)){
+failOverlay('沒抓到正文——這篇可能需要登入或回覆才能看。\n請確認這個 Chrome 已登入 EYNY、且在原頁面看得到文章內容，再執行一次書籤。');
+return;
+}
+var note=res.partial;
+if(!note&&cancelled)note='已停止翻頁，先匯入抓到的部分。';
+finish({type:'eyny-reader-import',version:1,title:res.title||document.title,author:op,sourceUrl:threadUrl,posts:texts,note:note});
+}).catch(function(err){
+failOverlay('擷取中斷了（'+((err&&err.message)||'網路錯誤')+'）。請重新整理頁面後再執行一次書籤。');
+});
+}
+var BANNER_CSS = "position:fixed;left:0;right:0;top:24px;margin-left:auto;margin-right:auto;" +
+  "width:fit-content;max-width:90vw;z-index:2147483647;padding:14px;border-radius:12px;" +
+  "font-size:15px;line-height:1.7;font-family:sans-serif;text-align:center";
+function buildBookmarkletCode(readerUrl){
+  var arg = readerUrl ? JSON.stringify(readerUrl) : "''";
+  return encodeBookmarklet("(" + eynyBmMain.toString() + ")(" + arg + ")");
+}
+function buildTestBookmarkletCode(){
+  var raw = "(function(d){" +
+    "d=document.createElement('div');" +
+    "d.textContent='測試成功！換正式版「擷取小說」在EYNY文章頁執行即可。';" +
+    "d.style.cssText='" + BANNER_CSS + ";background:rgb(46,125,79);color:rgb(255,255,255)';" +
+    "document.body.appendChild(d);" +
+    "setTimeout(function(){if(d.parentNode)d.parentNode.removeChild(d)},6000);" +
+    "})()";
+  return toBookmarklet(raw);
+}
+/* The reader URL is optional now: extraction is self-contained.
+   It is embedded only as the jump-back target after extraction.
+   Query and hash are stripped so a pasted link with tracking
+   parameters still lands cleanly. */
+function readerUrlValue(){
+  var v = $("readerUrl").value.trim();
+  if (!/^https:\/\/[^\s]+$/i.test(v)) return "";
+  try {
+    var u = new URL(v);
+    return u.hostname ? u.origin + u.pathname : "";
+  } catch(e){ return ""; }
+}
+function currentBookmarkletCode(){
+  return buildBookmarkletCode(readerUrlValue());
+}
+function refreshBookmarklet(){
+  var code = currentBookmarkletCode();
+  $("bookmarkletLink").setAttribute("href", code);
+  $("codePreview").value = code;
+}
+function copyCode(code, label, note){
+  function done(){
+    setStatus("copyStatus",
+      label + "已複製（共 " + code.length + " 字，開頭是 javascript:(function）。照第一步把書籤的網址換成這段程式碼。" + (note || ""),
+      "ok");
+    toast(label + "已複製");
+  }
+  function manual(){
+    var ta = $("codePreview");
+    ta.value = code;
+    ta.focus(); ta.select();
+    setStatus("copyStatus", "自動複製被瀏覽器擋下了：已幫你選取下方程式碼，請長按選取範圍複製。", "err");
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(code).then(done).catch(function(){
+      if (legacyCopyText(code)) done(); else manual();
+    });
+  } else if (legacyCopyText(code)) done();
+  else manual();
+}
+(function initBookmarklet(){
+  /* The reader URL is pasted by the user once and remembered.
+     Extraction does not depend on it; it is only the jump-back
+     target after extraction, so a stale value degrades to
+     manual paste import instead of breaking extraction. */
+  var saved = lsGet("eynyReader.readerUrl");
+  if (typeof saved === "string" && saved) $("readerUrl").value = saved;
+  refreshBookmarklet();
+  $("readerUrl").addEventListener("input", function(){
+    lsSet("eynyReader.readerUrl", $("readerUrl").value.trim());
+    refreshBookmarklet();
+  });
+  $("bookmarkletLink").addEventListener("click", function(e){
+    e.preventDefault();
+    toast("桌機：把這顆按鈕拖到書籤列。手機：按「複製小工具程式碼」照步驟建立書籤，在 EYNY 文章頁用網址列輸入「擷取小說」執行。");
+  });
+  $("copyBookmarklet").addEventListener("click", function(){
+    var raw = $("readerUrl").value.trim();
+    var note;
+    if (readerUrlValue()){
+      note = "已內嵌閱讀器網址，擷取完會自動跳回書架。";
+    } else if (raw){
+      note = "注意：上方閱讀器網址格式不對（要 https:// 開頭），沒有內嵌；擷取不受影響，但擷取完要自己打開閱讀器貼上匯入。";
+    } else {
+      note = "未填閱讀器網址也能擷取；擷取完要自己打開閱讀器、到「貼文字」分頁貼上匯入。";
+    }
+    copyCode(currentBookmarkletCode(), "小工具程式碼", note);
+  });
+  $("copyTestBookmarklet").addEventListener("click", function(){
+    copyCode(buildTestBookmarkletCode(), "測試程式碼（書籤名稱請取「測試擷取」）");
+  });
+  $("codePreview").addEventListener("click", function(){ this.select(); });
+})();
+function legacyCopyText(text){
+  var ta = document.createElement("textarea");
+  ta.value = text; ta.style.cssText = "position:fixed;opacity:0";
+  document.body.appendChild(ta); ta.select();
+  var ok = false;
+  try { ok = document.execCommand("copy"); } catch(e){}
+  document.body.removeChild(ta);
+  return ok;
+}
+
+/* receive imports from the bookmarklet */
+window.addEventListener("message", function(e){
+  var d = e.data;
+  if (!d || d.type !== "eyny-reader-import") return;
+  if (importFromPayload(d)){
+    if (e.source) e.source.postMessage({ type: "eyny-reader-ack" }, e.origin === "null" ? "*" : e.origin);
+  }
+});
+</script>
+
+<script>
+"use strict";
+/* ================= reader ================= */
+var currentBook = null;
+var curChapter = 0;
+var curPage = 0;
+var pagesCache = {};   /* key: bookId|chapter|settingsSig -> pages */
+var saveTimer = null;
+
+function settingsSig(){
+  return [settings.fontSize, settings.lineHeight, settings.font, settings.width,
+          window.innerWidth, window.innerHeight].join("|");
+}
+function applySettings(){
+  var rv = $("readerView");
+  rv.setAttribute("data-theme", settings.theme);
+  rv.style.setProperty("--r-fontsize", settings.fontSize + "px");
+  rv.style.setProperty("--r-lineheight", settings.lineHeight);
+  rv.style.setProperty("--r-width", settings.width + "px");
+  ["scrollContent","pageContent"].forEach(function(id){
+    var el = $(id);
+    el.className = "r-content font-" + settings.font;
+  });
+  /* sync settings UI */
+  document.querySelectorAll("#setMode button").forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-v") === settings.mode ? "true" : "false");
+  });
+  document.querySelectorAll("#setFont button").forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-v") === settings.font ? "true" : "false");
+  });
+  document.querySelectorAll("#setTheme button").forEach(function(b){
+    b.setAttribute("aria-pressed", b.getAttribute("data-v") === settings.theme ? "true" : "false");
+  });
+  document.querySelectorAll("#setWidth button").forEach(function(b){
+    b.setAttribute("aria-pressed", Number(b.getAttribute("data-v")) === settings.width ? "true" : "false");
+  });
+  $("fontVal").textContent = settings.fontSize + " px";
+  $("lhVal").textContent = settings.lineHeight.toFixed(2).replace(/0$/,"");
+  $("readerScroll").hidden = settings.mode !== "scroll";
+  $("readerPageWrap").hidden = settings.mode !== "page";
+}
+function openReader(bookId){
+  var book = books.find(function(b){ return b.id === bookId; });
+  if (!book) return;
+  currentBook = book;
+  curChapter = Math.min(book.progress.chapter || 0, book.chapters.length - 1);
+  curPage = book.progress.page || 0;
+  applySettings();
+  $("readerView").classList.add("open");
+  $("readerView").classList.remove("bars-hidden");
+  document.body.style.overflow = "hidden";
+  renderChapter({ restore: true });
+}
+function closeReader(){
+  saveProgress(true);
+  if (isFullscreen()) exitFullscreen();
+  $("readerView").classList.remove("open");
+  document.body.style.overflow = "";
+  closePanels();
+  currentBook = null;
+  renderHome();
+}
+function chapter(){ return currentBook.chapters[curChapter]; }
+
+function renderChapter(opts){
+  opts = opts || {};
+  $("rBookTitle").textContent = currentBook.title;
+  $("rChapterTitle").textContent = chapter().title;
+  if (settings.mode === "scroll") renderScrollChapter(opts);
+  else renderPageChapter(opts);
+  updateProgressUI();
+}
+function parasHtml(paras){
+  return paras.map(function(p){ return "<p>" + esc(p) + "</p>"; }).join("");
+}
+function renderScrollChapter(opts){
+  var ch = chapter();
+  var isLast = curChapter >= currentBook.chapters.length - 1;
+  var html = '<h2 class="r-chapter-title">' + esc(ch.title) + "</h2>" + parasHtml(ch.paras);
+  html += '<div class="r-chapter-nav">' +
+    '<button type="button" id="prevChBtn" ' + (curChapter === 0 ? "disabled" : "") + '>‹ 上一章</button>' +
+    '<button type="button" id="nextChBtn" ' + (isLast ? "disabled" : "") + '>下一章 ›</button></div>';
+  if (isLast) html += '<div class="r-end">全 書 完</div>';
+  $("scrollContent").innerHTML = html;
+  var sc = $("readerScroll");
+  var prev = $("prevChBtn"), next = $("nextChBtn");
+  if (prev) prev.addEventListener("click", function(){ gotoChapter(curChapter - 1); });
+  if (next) next.addEventListener("click", function(){ gotoChapter(curChapter + 1); });
+  requestAnimationFrame(function(){
+    if (opts.restore && currentBook.progress.scroll){
+      var max = sc.scrollHeight - sc.clientHeight;
+      sc.scrollTop = Math.max(0, currentBook.progress.scroll * max);
+    } else if (opts.toEnd){
+      sc.scrollTop = sc.scrollHeight;
+    } else {
+      sc.scrollTop = 0;
+    }
+  });
+}
+
+/* ---- pagination ---- */
+function blocksHtml(blocks){
+  return blocks.map(function(b){
+    if (b.type === "title") return '<h2 class="r-chapter-title">' + esc(b.text) + "</h2>";
+    return '<p' + (b.indent ? "" : ' class="no-indent"') + ">" + esc(b.text) + "</p>";
+  }).join("");
+}
+function paginate(ch){
+  var key = currentBook.id + "|" + curChapter + "|" + settingsSig();
+  if (pagesCache[key]) return pagesCache[key];
+  var wrap = $("readerPageWrap");
+  var content = $("pageContent");
+  var cs = getComputedStyle(content);
+  var availH = wrap.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+  var innerW = content.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  var measurer = document.createElement("article");
+  measurer.className = "r-content font-" + settings.font;
+  measurer.style.cssText = "position:absolute;left:-99999px;top:0;visibility:hidden;padding:0;margin:0;width:" + innerW + "px";
+  measurer.style.fontSize = settings.fontSize + "px";
+  measurer.style.lineHeight = settings.lineHeight;
+  $("readerView").appendChild(measurer);
+  function fits(blocks){
+    measurer.innerHTML = blocksHtml(blocks);
+    return measurer.scrollHeight <= availH + 2;
+  }
+  var pages = [];
+  var current = [{ type: "title", text: ch.title }];
+  function flush(){
+    if (current.length) pages.push(current);
+    current = [];
+  }
+  ch.paras.forEach(function(para){
+    var rest = para, indent = true, guard = 0;
+    while (rest.length && guard++ < 60){
+      var whole = { type: "p", text: rest, indent: indent };
+      if (fits(current.concat([whole]))){
+        current.push(whole);
+        rest = "";
+        break;
+      }
+      /* binary-search the longest prefix that fits on this page */
+      var lo = 0, hi = rest.length;
+      while (lo < hi){
+        var mid = Math.ceil((lo + hi) / 2);
+        if (fits(current.concat([{ type:"p", text: rest.slice(0, mid), indent: indent }]))) lo = mid;
+        else hi = mid - 1;
+      }
+      if (lo < 24 && current.length){
+        flush();
+        continue;
+      }
+      if (lo === 0) lo = Math.min(rest.length, 24); /* never stall */
+      current.push({ type: "p", text: rest.slice(0, lo), indent: indent });
+      rest = rest.slice(lo);
+      indent = false;
+      flush();
+    }
+  });
+  flush();
+  measurer.remove();
+  if (!pages.length) pages = [[{ type: "title", text: ch.title }]];
+  pagesCache[key] = pages;
+  return pages;
+}
+function renderPageChapter(opts){
+  var pages = paginate(chapter());
+  if (opts && opts.toEnd) curPage = pages.length - 1;
+  curPage = Math.max(0, Math.min(curPage, pages.length - 1));
+  $("pageContent").innerHTML = blocksHtml(pages[curPage]);
+  updateProgressUI();
+}
+function pageNext(){
+  var pages = paginate(chapter());
+  if (curPage < pages.length - 1){
+    curPage++;
+    $("pageContent").innerHTML = blocksHtml(pages[curPage]);
+    updateProgressUI(); saveProgress();
+  } else if (curChapter < currentBook.chapters.length - 1){
+    gotoChapter(curChapter + 1);
+  } else {
+    toast("已經是最後一頁了");
+  }
+}
+function pagePrev(){
+  if (curPage > 0){
+    curPage--;
+    var pages = paginate(chapter());
+    $("pageContent").innerHTML = blocksHtml(pages[curPage]);
+    updateProgressUI(); saveProgress();
+  } else if (curChapter > 0){
+    gotoChapter(curChapter - 1, { toEnd: true });
+  } else {
+    toast("已經是第一頁了");
+  }
+}
+function gotoChapter(idx, opts){
+  if (!currentBook || idx < 0 || idx >= currentBook.chapters.length) return;
+  curChapter = idx;
+  curPage = 0;
+  $("readerView").classList.remove("bars-hidden");
+  renderChapter(opts || {});
+  saveProgress(true);
+}
+function currentFraction(){
+  if (!currentBook) return 0;
+  var within = 0;
+  if (settings.mode === "page"){
+    var pages = paginate(chapter());
+    within = pages.length ? (curPage + 1) / pages.length : 1;
+  } else {
+    var sc = $("readerScroll");
+    var max = sc.scrollHeight - sc.clientHeight;
+    within = max > 0 ? Math.min(1, sc.scrollTop / max) : 1;
+  }
+  return (curChapter + within) / currentBook.chapters.length;
+}
+function updateProgressUI(){
+  if (!currentBook) return;
+  var pct = Math.round(currentFraction() * 100);
+  $("rProgressText").textContent =
+    "第 " + (curChapter + 1) + " / " + currentBook.chapters.length + " 章・全書 " + pct + "%";
+  if (settings.mode === "page"){
+    var pages = paginate(chapter());
+    $("rPageText").textContent = "本章 " + (curPage + 1) + " / " + pages.length + " 頁";
+  } else {
+    $("rPageText").textContent = chapter().title;
+  }
+}
+function saveProgress(immediate){
+  if (!currentBook) return;
+  function write(){
+    var sc = $("readerScroll");
+    var max = sc.scrollHeight - sc.clientHeight;
+    currentBook.progress = {
+      chapter: curChapter,
+      page: curPage,
+      scroll: settings.mode === "scroll" && max > 0 ? sc.scrollTop / max : (currentBook.progress.scroll || 0),
+      percent: currentFraction(),
+      updatedAt: Date.now()
+    };
+    currentBook.updatedAt = Date.now();
+    saveBooks();
+  }
+  if (immediate){ clearTimeout(saveTimer); write(); return; }
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(write, 500);
+}
+
+/* ---- reader events ---- */
+$("rBack").addEventListener("click", closeReader);
+/* Summon pill: one-tap way back to the header whenever the
+   bars are hidden, in both scroll and page mode. */
+$("rSummon").addEventListener("click", function(){
+  $("readerView").classList.remove("bars-hidden");
+});
+
+/* ---- fullscreen ----
+   Android/desktop browsers can fullscreen the reader element,
+   which also covers the share page's outer frame (the Muse
+   warning banner). iPhone Chrome/Safari (WebKit) do not allow
+   element fullscreen at all, so there the button explains the
+   limitation and the home-screen alternative instead of
+   silently doing nothing. */
+function isFullscreen(){
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+function exitFullscreen(){
+  var exit = document.exitFullscreen || document.webkitExitFullscreen;
+  if (exit) { try { exit.call(document); } catch(e){} }
+}
+function updateFullscreenUI(){
+  var on = isFullscreen();
+  $("rFsBtn").setAttribute("aria-label", on ? "離開全螢幕" : "全螢幕");
+  $("rFsBtn").setAttribute("title", on ? "離開全螢幕" : "全螢幕");
+  $("fsSetBtn").textContent = on ? "離開全螢幕" : "進入全螢幕";
+}
+function showFullscreenHelp(){
+  var iphone = /iPhone|iPod/.test(navigator.userAgent);
+  confirmModal(
+    iphone ? "iPhone 無法網頁全螢幕" : "這個瀏覽器不支援全螢幕",
+    (iphone
+      ? "iPhone 的 Chrome／Safari 不允許網頁自己進入全螢幕，所以這顆按鈕在這支手機上沒辦法把最上方那條 Muse 警告隱藏——那條是公開連結的外框，閱讀器程式也拿不掉。"
+      : "這個瀏覽器不允許網頁進入全螢幕，最上方那條 Muse 警告是公開連結的外框，閱讀器程式拿不掉。") +
+    "替代做法：在 Safari 點分享選單「加入主畫面」，之後從主畫面開啟，會少掉瀏覽器上下工具列，閱讀空間大很多。Android／電腦版瀏覽器則可直接用這顆全螢幕按鈕，連外框一起蓋掉。",
+    "知道了", true);
+}
+function toggleFullscreen(){
+  if (isFullscreen()){ exitFullscreen(); return; }
+  var el = $("readerView");
+  if (el.requestFullscreen){
+    var p;
+    try { p = el.requestFullscreen({ navigationUI: "hide" }); }
+    catch(e){ p = null; }
+    if (p && p.catch){
+      p.catch(function(){
+        try {
+          var p2 = el.requestFullscreen();
+          if (p2 && p2.catch) p2.catch(showFullscreenHelp);
+        } catch(e){ showFullscreenHelp(); }
+      });
+    }
+  } else if (el.webkitRequestFullscreen){
+    try { el.webkitRequestFullscreen(); }
+    catch(e){ showFullscreenHelp(); }
+  } else {
+    showFullscreenHelp();
+  }
+}
+$("rFsBtn").addEventListener("click", toggleFullscreen);
+$("fsSetBtn").addEventListener("click", function(){
+  closePanels();
+  toggleFullscreen();
+});
+function onFullscreenChange(){
+  updateFullscreenUI();
+  if (!$("readerView").classList.contains("open")) return;
+  $("readerView").classList.remove("bars-hidden");
+  if (settings.mode === "page"){
+    setTimeout(function(){
+      var pages = paginate(chapter());
+      curPage = Math.min(curPage, pages.length - 1);
+      renderPageChapter({});
+    }, 250);
+  }
+}
+document.addEventListener("fullscreenchange", onFullscreenChange);
+document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+var suppressTapUntil = 0;
+$("tapNext").addEventListener("click", function(){
+  if (Date.now() < suppressTapUntil) return;
+  pageNext();
+});
+$("tapPrev").addEventListener("click", function(){
+  if (Date.now() < suppressTapUntil) return;
+  pagePrev();
+});
+$("tapCenter").addEventListener("click", function(){
+  if (Date.now() < suppressTapUntil) return;
+  $("readerView").classList.toggle("bars-hidden");
+});
+var touchStartX = null, touchStartY = null;
+$("readerPageWrap").addEventListener("touchstart", function(e){
+  touchStartX = e.changedTouches[0].clientX;
+  touchStartY = e.changedTouches[0].clientY;
+}, { passive: true });
+$("readerPageWrap").addEventListener("touchend", function(e){
+  if (touchStartX == null) return;
+  var dx = e.changedTouches[0].clientX - touchStartX;
+  var dy = e.changedTouches[0].clientY - touchStartY;
+  touchStartX = null;
+  if (Math.abs(dx) > 56 && Math.abs(dx) > Math.abs(dy) * 1.4){
+    suppressTapUntil = Date.now() + 400;
+    if (dx < 0) pageNext(); else pagePrev();
+  }
+}, { passive: true });
+
+var lastScrollTop = 0;
+$("readerScroll").addEventListener("scroll", function(){
+  var sc = $("readerScroll");
+  var st = sc.scrollTop;
+  if (st > lastScrollTop + 24 && st > 140) $("readerView").classList.add("bars-hidden");
+  else if (st < lastScrollTop - 24) $("readerView").classList.remove("bars-hidden");
+  lastScrollTop = st;
+  updateProgressUI();
+  saveProgress();
+}, { passive: true });
+$("scrollContent").addEventListener("click", function(e){
+  if (e.target.closest("button")) return;
+  if (window.getSelection && String(window.getSelection())) return;
+  $("readerView").classList.toggle("bars-hidden");
+});
+document.addEventListener("keydown", function(e){
+  if (!$("readerView").classList.contains("open")) return;
+  if (e.key === "Escape"){
+    if ($("rDrawer").classList.contains("show") || $("rSheet").classList.contains("show")) closePanels();
+    else closeReader();
+    return;
+  }
+  if (settings.mode !== "page") return;
+  if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " "){ e.preventDefault(); pageNext(); }
+  if (e.key === "ArrowLeft" || e.key === "PageUp"){ e.preventDefault(); pagePrev(); }
+});
+var resizeTimer = null;
+window.addEventListener("resize", function(){
+  if (!$("readerView").classList.contains("open") || settings.mode !== "page") return;
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(function(){
+    var pages = paginate(chapter());
+    curPage = Math.min(curPage, pages.length - 1);
+    renderPageChapter({});
+  }, 200);
+});
+
+/* ---- panels ---- */
+function closePanels(){
+  $("rDrawer").classList.remove("show");
+  $("rSheet").classList.remove("show");
+  $("rScrim").classList.remove("show");
+}
+$("rScrim").addEventListener("click", closePanels);
+$("rDrawerClose").addEventListener("click", closePanels);
+$("rTocBtn").addEventListener("click", function(){
+  $("rDrawerTitle").textContent = currentBook.title;
+  $("rToc").innerHTML = currentBook.chapters.map(function(c, i){
+    return '<button type="button" data-ch="' + i + '"' + (i === curChapter ? ' class="current"' : "") + '>' +
+      '<span class="n">' + (i + 1) + '</span><span>' + esc(c.title) + "</span></button>";
+  }).join("");
+  $("rSheet").classList.remove("show");
+  $("rDrawer").classList.add("show");
+  $("rScrim").classList.add("show");
+  var cur = $("rToc").querySelector(".current");
+  if (cur) cur.scrollIntoView({ block: "center" });
+});
+$("rToc").addEventListener("click", function(e){
+  var btn = e.target.closest("[data-ch]");
+  if (!btn) return;
+  closePanels();
+  gotoChapter(Number(btn.getAttribute("data-ch")));
+});
+$("rSetBtn").addEventListener("click", function(){
+  $("rDrawer").classList.remove("show");
+  $("rSheet").classList.add("show");
+  $("rScrim").classList.add("show");
+});
+
+/* ---- settings controls ---- */
+function refreshAfterSetting(keepFraction){
+  saveSettings();
+  var frac = keepFraction ? currentFraction() : null;
+  if (settings.mode === "scroll" && currentBook){
+    var sc = $("readerScroll");
+    var max = sc.scrollHeight - sc.clientHeight;
+    if (max > 0) currentBook.progress.scroll = sc.scrollTop / max;
+  }
+  applySettings();
+  if (settings.mode === "page"){
+    var pages = paginate(chapter());
+    if (frac != null){
+      var within = frac * currentBook.chapters.length - curChapter;
+      curPage = Math.max(0, Math.min(pages.length - 1, Math.floor(within * pages.length)));
+    }
+    renderPageChapter({});
+  } else {
+    renderScrollChapter({ restore: true });
+  }
+  updateProgressUI();
+  saveProgress();
+}
+$("setMode").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-v]"); if (!b) return;
+  if (settings.mode === b.getAttribute("data-v")) return;
+  /* carry position across modes */
+  if (settings.mode === "page"){
+    var pages = paginate(chapter());
+    currentBook.progress.scroll = pages.length > 1 ? curPage / (pages.length - 1) : 0;
+  }
+  settings.mode = b.getAttribute("data-v");
+  if (settings.mode === "page"){
+    curPage = 0;
+    saveSettings(); applySettings();
+    var pgs = paginate(chapter());
+    var frac = currentBook.progress.scroll || 0;
+    curPage = Math.max(0, Math.min(pgs.length - 1, Math.round(frac * (pgs.length - 1))));
+    renderPageChapter({});
+    updateProgressUI(); saveProgress();
+  } else {
+    refreshAfterSetting(false);
+  }
+});
+$("fontMinus").addEventListener("click", function(){
+  settings.fontSize = Math.max(14, settings.fontSize - 1); refreshAfterSetting(true);
+});
+$("fontPlus").addEventListener("click", function(){
+  settings.fontSize = Math.min(30, settings.fontSize + 1); refreshAfterSetting(true);
+});
+$("lhMinus").addEventListener("click", function(){
+  settings.lineHeight = Math.max(1.4, Math.round((settings.lineHeight - 0.1) * 10) / 10);
+  refreshAfterSetting(true);
+});
+$("lhPlus").addEventListener("click", function(){
+  settings.lineHeight = Math.min(2.6, Math.round((settings.lineHeight + 0.1) * 10) / 10);
+  refreshAfterSetting(true);
+});
+$("setFont").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-v]"); if (!b) return;
+  settings.font = b.getAttribute("data-v"); refreshAfterSetting(true);
+});
+$("setTheme").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-v]"); if (!b) return;
+  settings.theme = b.getAttribute("data-v"); saveSettings(); applySettings();
+});
+$("setWidth").addEventListener("click", function(e){
+  var b = e.target.closest("button[data-v]"); if (!b) return;
+  settings.width = Number(b.getAttribute("data-v")); refreshAfterSetting(true);
+});
+</script>
+
+<script>
+"use strict";
+/* ================= backup ================= */
+$("exportBtn").addEventListener("click", function(){
+  if (!books.length){ toast("書架是空的，沒有東西可以匯出。"); return; }
+  var blob = new Blob([JSON.stringify({ app: "eyny-reader", version: 1, books: books }, null, 2)],
+    { type: "application/json" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "eyny-reader-backup.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 2000);
+  toast("備份已下載，換裝置時用「匯入備份」還原。");
+});
+$("importBtn").addEventListener("click", function(){ $("importFile").click(); });
+$("importFile").addEventListener("change", function(e){
+  var file = e.target.files[0];
+  e.target.value = "";
+  if (!file) return;
+  file.text().then(function(text){
+    var data = JSON.parse(text);
+    var incoming = Array.isArray(data) ? data : data.books;
+    if (!Array.isArray(incoming)) throw new Error("bad format");
+    var added = 0;
+    incoming.forEach(function(b){
+      if (!b || !b.title || !Array.isArray(b.chapters) || !b.chapters.length) return;
+      b.id = uid();
+      b.progress = b.progress || { chapter: 0, page: 0, scroll: 0, percent: 0, updatedAt: 0 };
+      books.unshift(b); added++;
+    });
+    saveBooks(); renderHome();
+    toast(added ? ("已匯入 " + added + " 本書。") : "備份檔裡沒有可匯入的書。");
+  }).catch(function(){
+    toast("讀不懂這個檔案，請確認是閱讀器匯出的備份。");
+  });
+});
+
+/* ================= demo ================= */
+$("demoBtn").addEventListener("click", function(){
+  var existing = books.find(function(b){ return b.sourceUrl === "demo://ye-du"; });
+  if (existing){ openReader(existing.id); return; }
+  var book = makeBook({
+    title: "夜渡（示範短篇）",
+    author: "閱讀器示範",
+    sourceUrl: "demo://ye-du",
+    posts: [
+      "第一章 雨夜渡口\n雨下到第三更，渡口的燈還亮著。\n老船夫把蓑衣往肩上一搭，望著黑沉沉的江面，說今晚不會有人來了。話音未落，蘆葦叢裡就傳來踩水的聲音，一個年輕人抱著木匣，深一腳淺一腳地走出來，渾身濕透，只有那木匣用油布裹得嚴嚴實實。\n「渡江。」年輕人說，聲音比雨還冷。\n老船夫沒有問價錢。行船四十年，他學會的第一件事，就是不問夜裡渡江的人要去哪裡。他解開纜繩，竹篙一點，小船便滑進了雨幕裡。\n江心的水流最急。年輕人始終把木匣抱在懷裡，指節因為用力而發白。老船夫瞥了一眼，忽然說：「匣子裡的東西，在響。」\n年輕人猛地抬頭。\n確實，木匣裡傳來極輕的、規律的敲擊聲，像是有人在裡面，一下一下，敲著匣蓋。",
+      "第二章 匣中人\n「別聽。」年輕人按住匣蓋，「聽了就回不了頭。」\n老船夫笑了，笑聲被雨打散。他說這條江他渡了四十年，什麼沒聽過——水鬼的哭聲、沉船裡的鐘聲、還有那年大水時，整村人站在屋頂上喊救命的聲音。\n敲擊聲停了。\n取而代之的，是一個女子的聲音，隔著木板，悶悶地傳出來：「船家，他付你多少？我付雙倍，放我出去。」\n年輕人的臉色在燈下變得慘白。他低聲說，匣子裡裝的是他師父的骨灰，師父臨終交代，要葬在江對岸的祖墳裡，路上無論聽到什麼，都不能開匣。\n「骨灰會說話？」老船夫問。\n「師父說，這條江裡的東西，最喜歡學人說話。」\n話音剛落，船身猛地一沉，像是水下有什麼巨大的東西，托住了船底。",
+      "第三章 對岸\n老船夫沒有慌。他把竹篙橫在膝上，從懷裡摸出一串銅錢，一枚一枚，往江裡丟。\n「買路錢。」他說，「這條江的規矩，活人渡江，死人也要渡。誰的錢先沉到底，誰先走。」\n銅錢落水的聲音清脆，一枚，兩枚，第三枚落下去的時候，船身輕輕一晃，重新浮了起來。敲擊聲再也沒有響過。\n天快亮的時候，船靠了岸。年輕人抱著木匣跳上碼頭，回頭想道謝，卻發現渡口空無一人，只有那盞燈還亮著，燈油早已燒乾，火苗卻不熄。\n後來他在祖墳邊埋下木匣，立碑的時候，守墳的老人問他從哪裡渡的江。他說了渡口的位置，老人沉默良久，才說：那個渡口，四十年前就沒了。船夫姓陳，大水那年，為了救一船人，連人帶船沉在了江心。\n年輕人回頭望向江面。晨霧裡，隱隱有一盞燈，在對岸亮著，像是在等下一個夜裡渡江的人。\n——示範短篇完。把你的 EYNY 小說抓進來，就能這樣看完整本。"
+    ]
+  });
+  if (book) addBook(book, true);
+});
+
+/* ================= init ================= */
+renderHome();
+/* arriving from the bookmarklet after extraction: the payload is
+   on the clipboard, land the user on the paste tab ready to import */
+if (location.hash === "#import-paste"){
+  /* Land the user right on the one button they must press:
+     highlight the banner at the top of the home view, scroll
+     it into view and focus its button. */
+  var clipBox = $("clipImportBox");
+  clipBox.classList.add("arrived");
+  setStatus("clipImportStatus", "擷取完成！資料已複製到剪貼簿，按這顆按鈕就會上書架並打開閱讀。", "ok");
+  history.replaceState(null, "", location.pathname + location.search);
+  setTimeout(function(){
+    clipBox.scrollIntoView({ block: "start" });
+    try { $("clipImportBtn").focus({ preventScroll: true }); }
+    catch(e){ $("clipImportBtn").focus(); }
+  }, 60);
+}
+</script>
+</body>
+</html>
