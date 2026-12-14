@@ -884,7 +884,17 @@
   #searchView mark,#sDetail mark{background:rgba(185,143,69,.38);color:inherit;border-radius:3px;padding:0 1px}
   .s-empty{text-align:center;color:var(--muted);padding:40px 10px;line-height:1.9;font-size:15px}
   .s-empty b{color:var(--text)}
-  .s-more{text-align:center;margin-top:14px}
+  .s-pager{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:16px}
+  .s-pager[hidden]{display:none}
+  .s-pager .btn{flex:0 0 auto}
+  .s-pager .btn:disabled{opacity:.35;cursor:default}
+  .s-pager .btn.ghost:disabled:hover{border-color:var(--line)}
+  .s-pager select{
+    min-width:0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);
+    color:var(--text);padding:8px 10px;font-size:14px;min-height:44px;
+  }
+  .s-range{text-align:center;font-size:12.5px;color:var(--muted);margin:8px 0 0}
+  .s-range:empty{display:none}
   .s-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px}
   .s-boards{font-size:12.5px;color:var(--muted);line-height:1.7;flex:1;min-width:200px}
   #searchBadge{font-weight:400;color:var(--muted);margin-left:4px}
@@ -930,7 +940,12 @@
       </div>
     </div>
     <div class="s-list" id="sList"></div>
-    <div class="s-more"><button class="btn ghost small" id="sMore" type="button" hidden>顯示更多</button></div>
+    <nav class="s-pager" id="sPager" aria-label="分頁" hidden>
+      <button class="btn ghost small" id="sPrev" type="button">‹ 上一頁</button>
+      <select id="sPage" aria-label="跳到第幾頁"></select>
+      <button class="btn ghost small" id="sNext" type="button">下一頁 ›</button>
+    </nav>
+    <p class="s-range" id="sRange"></p>
     <div class="s-foot">
       <div class="s-boards" id="sBoards"></div>
       <button class="btn ghost small" id="sClear" type="button">清除爬文資料</button>
@@ -2862,14 +2877,13 @@ if (location.hash === "#import-paste"){
    reload or the back gesture keeps the query, filters and the open
    detail page. */
 var SEARCH_MAX = 4000;
-var SEARCH_PAGE = 100;
+var SEARCH_PAGE = 20;
 var searchIndex = { entries: {}, boards: {} };
 var searchFavs = {};
 var searchMeta = { count: 0, known: [] };
 var searchLoaded = null;
 var searchMemoryOnly = false;
-var searchShown = SEARCH_PAGE;
-var searchRendered = "";
+var searchPage = 1;
 var detailTid = "";
 
 function idbRun(mode, fn){
@@ -3096,12 +3110,13 @@ function emptyReason(e){
   return "（沒抓到內容）";
 }
 
-/* ---- route: #search?q=&b=&f=&s=&t= ---- */
+/* ---- route: #search?q=&b=&f=&s=&p=&t= ---- */
 function readRoute(){
   var h = location.hash;
   if (h !== "#search" && h.indexOf("#search?") !== 0) return null;
   var p = new URLSearchParams(h.slice(8));
-  return { q: p.get("q") || "", b: p.get("b") || "", f: p.get("f") === "1" ? "1" : "", s: p.get("s") || "", t: p.get("t") || "" };
+  return { q: p.get("q") || "", b: p.get("b") || "", f: p.get("f") === "1" ? "1" : "", s: p.get("s") || "",
+           p: Math.max(1, parseInt(p.get("p"), 10) || 1), t: p.get("t") || "" };
 }
 function routeHash(r){
   var p = new URLSearchParams();
@@ -3109,12 +3124,13 @@ function routeHash(r){
   if (r.b) p.set("b", r.b);
   if (r.f) p.set("f", r.f);
   if (r.s && r.s !== "new") p.set("s", r.s);
+  if (r.p > 1) p.set("p", r.p);
   if (r.t) p.set("t", r.t);
   var qs = p.toString();
   return "#search" + (qs ? "?" + qs : "");
 }
 function uiFilters(){
-  return { q: $("sQuery").value.trim(), b: $("sBoard").value, f: $("sFav").value, s: $("sSort").value };
+  return { q: $("sQuery").value.trim(), b: $("sBoard").value, f: $("sFav").value, s: $("sSort").value, p: searchPage };
 }
 function applyRoute(){
   var r = readRoute();
@@ -3129,13 +3145,23 @@ function applyRoute(){
     if ($("sBoard").value !== r.b) $("sBoard").value = "";
     $("sFav").value = r.f;
     $("sSort").value = ["replies", "crawled", "faved"].indexOf(r.s) >= 0 ? r.s : "new";
+    searchPage = r.p;
     renderSearch();
     if (r.t && searchIndex.entries[r.t]) showDetail(r.t); else hideDetail();
   });
 }
 function onFiltersChanged(){
+  searchPage = 1;
   history.replaceState(history.state, "", routeHash(uiFilters()));
   renderSearch();
+}
+function goPage(n){
+  if (n === searchPage) return;
+  searchPage = n;
+  history.replaceState(history.state, "", routeHash(uiFilters()));
+  renderSearch();
+  $("searchView").scrollTop = 0;
+  focusQuietly($("sList").querySelector(".s-title"));
 }
 
 /* ---- list ---- */
@@ -3184,8 +3210,7 @@ function starHtml(tid){
     '" aria-label="' + (on ? "移出我的最愛" : "加入我的最愛") + '">' + (on ? "★" : "☆") + "</button>";
 }
 function renderSearch(){
-  var f = uiFilters(), key = [f.q, f.b, f.f, f.s].join("\u0001");
-  if (key !== searchRendered){ searchShown = SEARCH_PAGE; searchRendered = key; }
+  var f = uiFilters();
   var all = Object.keys(searchIndex.entries).map(function(k){ return searchIndex.entries[k]; });
   var terms = searchTerms();
   var list = all.filter(function(e){
@@ -3202,6 +3227,13 @@ function renderSearch(){
     if (f.s === "faved") return (searchFavs[b.tid] || 0) - (searchFavs[a.tid] || 0) || byTid;
     return byTid;
   });
+  var pages = Math.max(1, Math.ceil(list.length / SEARCH_PAGE));
+  if (searchPage > pages || searchPage < 1){
+    searchPage = Math.min(Math.max(1, searchPage), pages);
+    var r = readRoute();
+    if (r && r.p !== searchPage){ r.p = searchPage; history.replaceState(history.state, "", routeHash(r)); }
+  }
+  var start = (searchPage - 1) * SEARCH_PAGE;
   var filtered = terms.length || f.b || f.f;
   $("sCount").textContent = all.length ? (filtered ? "符合 " + list.length + " / " + all.length + " 篇" : "共 " + all.length + " 篇") : "";
   if (!all.length){
@@ -3211,9 +3243,9 @@ function renderSearch(){
       ? "還沒有收藏的文章。點文章右上角的 ☆ 就能加入我的最愛。"
       : "找不到符合的文章，換個關鍵字試試。") + "</div>";
   } else {
-    $("sList").innerHTML = list.slice(0, searchShown).map(function(e){
+    $("sList").innerHTML = list.slice(start, start + SEARCH_PAGE).map(function(e){
       var snip = listSnippet(e, terms);
-      var detail = esc(routeHash({ q: f.q, b: f.b, f: f.f, s: f.s, t: e.tid }));
+      var detail = esc(routeHash({ q: f.q, b: f.b, f: f.f, s: f.s, p: searchPage, t: e.tid }));
       return '<article class="s-item">' + starHtml(e.tid) +
         '<a class="s-title" href="' + detail + '" data-open="' + esc(e.tid) + '">' + highlight(e.title, terms) + "</a>" +
         '<div class="s-meta">' + metaParts(e, !!f.b, terms).join("・") + "</div>" +
@@ -3224,15 +3256,26 @@ function renderSearch(){
         "</article>";
     }).join("");
   }
-  var rest = list.length - searchShown;
-  $("sMore").hidden = rest <= 0;
-  $("sMore").textContent = "顯示更多（還有 " + Math.max(rest, 0) + " 篇）";
+  renderPager(list.length, pages, start);
   var boards = Object.keys(searchIndex.boards).map(function(k){
     var b = searchIndex.boards[k];
     return esc(b.name) + "（" + fmtDate(b.crawledAt) + " 爬）";
   });
   $("sBoards").innerHTML = boards.length ? "已爬：" + boards.join("、") : "";
   $("sClear").hidden = !all.length;
+}
+
+function renderPager(total, pages, start){
+  $("sPager").hidden = pages <= 1;
+  $("sRange").textContent = pages > 1
+    ? "第 " + (start + 1) + "–" + Math.min(start + SEARCH_PAGE, total) + " 篇，共 " + total + " 篇" : "";
+  if (pages <= 1) return;
+  $("sPrev").disabled = searchPage <= 1;
+  $("sNext").disabled = searchPage >= pages;
+  var sel = $("sPage"), opts = [];
+  for (var i = 1; i <= pages; i++) opts.push('<option value="' + i + '">第 ' + i + " / " + pages + " 頁</option>");
+  sel.innerHTML = opts.join("");
+  sel.value = String(searchPage);
 }
 
 /* ---- detail ---- */
@@ -3361,7 +3404,9 @@ $("sQuery").addEventListener("input", function(){
 $("sBoard").addEventListener("change", onFiltersChanged);
 $("sFav").addEventListener("change", onFiltersChanged);
 $("sSort").addEventListener("change", onFiltersChanged);
-$("sMore").addEventListener("click", function(){ searchShown += SEARCH_PAGE; renderSearch(); });
+$("sPrev").addEventListener("click", function(){ goPage(searchPage - 1); });
+$("sNext").addEventListener("click", function(){ goPage(searchPage + 1); });
+$("sPage").addEventListener("change", function(){ goPage(Number(this.value) || 1); });
 $("sBack").addEventListener("click", closeSearch);
 $("sdBack").addEventListener("click", closeDetail);
 $("sdFav").addEventListener("click", function(){ toggleFav(detailTid); });
