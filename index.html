@@ -423,8 +423,8 @@
       <div class="step-head">找小說：爬整個版</div>
       <ol class="steps">
         <li>打開 EYNY 某個版面的文章列表頁，點右下角 <span class="tap">🔍 爬這個版</span>，選要爬幾頁（預設 10 頁）。</li>
-        <li>它會逐篇抓開頭摘要，大約每秒 1 篇，10 頁約 5～10 分鐘。爬的時候請停在那個分頁。</li>
-        <li>抓完自動跳回這裡的「🔍 爬文搜尋」，打關鍵字就能找。再爬一次只會抓新文章。</li>
+        <li>它會逐篇抓樓主的開頭（簡介和第一章前段），大約每秒 1 篇，10 頁約 5～10 分鐘。爬的時候請停在那個分頁。</li>
+        <li>抓完自動跳回這裡的「🔍 爬文搜尋」，打關鍵字就能找；點標題看簡介與試讀，點 ☆ 收藏。再爬一次只會抓新文章。</li>
       </ol>
       <p class="hint">手機只想用 Chrome？Chrome 手機版不能裝擴充功能，請改用「書籤」分頁的方法（書籤不支援爬文）。</p>
     </div>
@@ -822,12 +822,13 @@
 
 <!-- ================= crawl search ================= -->
 <style>
-  #searchView{
+  #searchView,#sDetail{
     position:fixed;inset:0;z-index:90;overflow-y:auto;-webkit-overflow-scrolling:touch;
     overscroll-behavior:contain;color:var(--text);
     background:linear-gradient(180deg,var(--desk),var(--desk-2));
   }
-  #searchView[hidden]{display:none}
+  #sDetail{z-index:91}
+  #searchView[hidden],#sDetail[hidden]{display:none}
   .s-wrap{max-width:820px;margin:0 auto;padding:0 16px calc(40px + env(safe-area-inset-bottom,0px))}
   .s-head{
     position:sticky;top:0;z-index:2;padding:max(8px,env(safe-area-inset-top,0px)) 0 12px;
@@ -852,26 +853,56 @@
     color:var(--text);padding:8px 10px;font-size:14px;min-height:44px;
   }
   .s-list{display:flex;flex-direction:column;gap:10px}
-  .s-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .s-item{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px 12px}
   .s-title{
     display:block;font-family:var(--serif);font-weight:700;font-size:16.5px;line-height:1.5;
-    color:var(--ink);text-decoration:none;word-break:break-word;
+    color:var(--ink);text-decoration:none;word-break:break-word;padding-right:40px;
   }
   .s-title:hover{color:var(--seal)}
+  .s-star{
+    position:absolute;top:4px;right:4px;width:44px;height:44px;border:0;border-radius:10px;
+    background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;
+  }
+  .s-star:hover{background:rgba(128,128,128,.14)}
+  .s-star[aria-pressed="true"]{color:var(--gold)}
   .s-meta{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.6}
   .s-meta .cat{color:var(--seal);font-weight:700}
   .s-snip{margin:8px 0 0;font-size:14px;line-height:1.75;word-break:break-word}
   .s-snip.muted{color:var(--muted)}
-  #searchView mark{background:rgba(185,143,69,.38);color:inherit;border-radius:3px;padding:0 1px}
+  .s-src{
+    display:inline-block;font-size:11.5px;font-weight:700;color:var(--seal);
+    border:1px solid currentColor;border-radius:5px;padding:0 5px;margin-right:6px;line-height:1.6;
+    max-width:12em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:1px;
+  }
+  .s-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .s-link{
+    display:inline-flex;align-items:center;min-height:40px;padding:6px 12px;border-radius:9px;
+    border:1px solid var(--line);background:none;color:var(--ink-2);font-size:13.5px;font-weight:700;
+    text-decoration:none;cursor:pointer;
+  }
+  .s-link:hover{border-color:var(--gold);color:var(--seal)}
+  #searchView mark,#sDetail mark{background:rgba(185,143,69,.38);color:inherit;border-radius:3px;padding:0 1px}
   .s-empty{text-align:center;color:var(--muted);padding:40px 10px;line-height:1.9;font-size:15px}
   .s-empty b{color:var(--text)}
   .s-more{text-align:center;margin-top:14px}
   .s-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px}
   .s-boards{font-size:12.5px;color:var(--muted);line-height:1.7;flex:1;min-width:200px}
   #searchBadge{font-weight:400;color:var(--muted);margin-left:4px}
+  /* detail */
+  .d-tools{display:flex;gap:8px;align-items:center}
+  .d-tools .s-link{min-height:44px}
+  #sdFav[aria-pressed="true"]{color:var(--gold);border-color:var(--gold)}
+  .d-title{font-family:var(--serif);font-size:22px;line-height:1.45;margin:4px 0 6px;color:var(--ink);word-break:break-word}
+  .d-sec{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-top:12px}
+  .d-sec h3,.d-sec summary{font-size:14px;font-weight:700;color:var(--seal);margin:0 0 8px}
+  .d-sec summary{cursor:pointer;margin:0;min-height:28px}
+  .d-sec[open] summary{margin-bottom:8px}
+  .d-text{font-family:var(--serif);font-size:16.5px;line-height:1.9;word-break:break-word}
+  .d-text p{margin:0 0 .6em}
+  .d-note{font-size:13px;color:var(--muted);line-height:1.8;margin:14px 2px 0}
   @media (prefers-color-scheme: dark){
-    .s-bar h2,.s-title{color:#efe9d4}
-    .s-back{color:#d8e2d4}
+    .s-bar h2,.s-title,.d-title{color:#efe9d4}
+    .s-back,.s-link{color:#d8e2d4}
   }
 </style>
 <div id="searchView" role="dialog" aria-modal="true" aria-labelledby="searchTitle" hidden>
@@ -883,13 +914,18 @@
         <span class="s-count" id="sCount" aria-live="polite"></span>
       </div>
       <input class="s-query" id="sQuery" type="search" enterkeyhint="search" autocomplete="off"
-             placeholder="搜尋標題、摘要、作者（空白分隔多個關鍵字）" aria-label="搜尋關鍵字" />
+             placeholder="搜尋標題、簡介、內文、作者" aria-label="搜尋關鍵字" />
       <div class="s-filters">
         <select id="sBoard" aria-label="版面"></select>
+        <select id="sFav" aria-label="篩選">
+          <option value="">全部文章</option>
+          <option value="1">★ 我的最愛</option>
+        </select>
         <select id="sSort" aria-label="排序">
           <option value="new">最新發文</option>
           <option value="replies">回覆最多</option>
           <option value="crawled">最近爬到</option>
+          <option value="faved">最近收藏</option>
         </select>
       </div>
     </div>
@@ -899,6 +935,21 @@
       <div class="s-boards" id="sBoards"></div>
       <button class="btn ghost small" id="sClear" type="button">清除爬文資料</button>
     </div>
+  </div>
+</div>
+<div id="sDetail" role="dialog" aria-modal="true" aria-labelledby="sdTitle" hidden>
+  <div class="s-wrap">
+    <div class="s-head">
+      <div class="s-bar">
+        <button class="s-back" id="sdBack" type="button">‹ 列表</button>
+        <span style="flex:1"></span>
+        <div class="d-tools">
+          <button class="s-link" id="sdFav" type="button" aria-pressed="false">☆ 收藏</button>
+          <a class="s-link" id="sdOrig" href="#" target="_blank" rel="noopener">EYNY 原文 ↗</a>
+        </div>
+      </div>
+    </div>
+    <div id="sdBody"></div>
   </div>
 </div>
 
@@ -1759,6 +1810,8 @@ var handledImports = {};
 function onUserscriptHello(version){
   var v = String(version || "").replace(/[^0-9.]/g, "");
   setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。文章頁點右下角「📖 擷取小說」，版面列表頁點「🔍 爬這個版」。", "ok");
+  /* tell it which crawled threads are already stored (crawl search script) */
+  if (typeof onSearchHello === "function") onSearchHello();
 }
 window.addEventListener("message", function(e){
   if (e.origin !== location.origin) return;
@@ -2794,76 +2847,137 @@ if (location.hash === "#import-paste"){
 "use strict";
 /* ================= crawl search =================
    Results of the userscript's 🔍 爬這個版 (payload type "eyny-crawl")
-   are merged into one index kept in IndexedDB: hundreds of snippets
-   would crowd the books out of localStorage. Entries are keyed by
-   thread id, so crawling a board again refreshes them instead of
-   adding duplicates. */
-var SEARCH_KEY = "searchIndex";
-var SEARCH_MAX = 6000;
-var SEARCH_PAGE = 150;
+   are merged into one index keyed by thread id, so crawling a board
+   again refreshes entries instead of duplicating them. Each entry
+   keeps the opening of its thread (about 3000 characters); the
+   synopsis and the first chapter are worked out here, so better
+   heuristics need no new crawl.
+
+   IndexedDB "eynyReader", store "kv":
+     searchIndex  { entries: { tid: entry }, boards: { key: board } }
+     searchMeta   { count, known: [tid] }   small, read on every load
+     searchFavs   { tid: time starred }     saved alone on each star
+
+   The search state lives in the hash (#search?q=&b=&f=&s=&t=), so a
+   reload or the back gesture keeps the query, filters and the open
+   detail page. */
+var SEARCH_MAX = 4000;
+var SEARCH_PAGE = 100;
 var searchIndex = { entries: {}, boards: {} };
+var searchFavs = {};
+var searchMeta = { count: 0, known: [] };
 var searchLoaded = null;
 var searchMemoryOnly = false;
 var searchShown = SEARCH_PAGE;
+var searchRendered = "";
+var detailTid = "";
 
 function idbRun(mode, fn){
   return new Promise(function(resolve, reject){
     if (!window.indexedDB){ reject(new Error("no indexedDB")); return; }
-    var open = indexedDB.open("eynyReader", 1);
+    var open;
+    try { open = indexedDB.open("eynyReader", 1); } catch(e){ reject(e); return; }
     open.onupgradeneeded = function(){ open.result.createObjectStore("kv"); };
     open.onerror = function(){ reject(open.error); };
     open.onsuccess = function(){
-      var db = open.result, tx, req;
-      try { tx = db.transaction("kv", mode); req = fn(tx.objectStore("kv")); }
+      var db = open.result, tx, reqs;
+      try { tx = db.transaction("kv", mode); reqs = fn(tx.objectStore("kv")); }
       catch(e){ db.close(); reject(e); return; }
-      tx.oncomplete = function(){ db.close(); resolve(req ? req.result : undefined); };
+      tx.oncomplete = function(){
+        db.close();
+        resolve(Array.isArray(reqs) ? reqs.map(function(r){ return r.result; }) : reqs ? reqs.result : undefined);
+      };
       tx.onerror = tx.onabort = function(){ db.close(); reject(tx.error); };
     };
   });
 }
 function loadSearchIndex(){
   if (!searchLoaded){
-    searchLoaded = idbRun("readonly", function(s){ return s.get(SEARCH_KEY); })
-      .then(function(v){
-        if (v && v.entries) searchIndex = { entries: v.entries, boards: v.boards || {} };
+    searchLoaded = idbRun("readonly", function(s){ return [s.get("searchIndex"), s.get("searchFavs")]; })
+      .then(function(r){
+        var v = r[0];
+        if (v && v.entries){
+          searchIndex = { entries: v.entries, boards: v.boards || {} };
+          /* entries from the 1.1 userscript hold a 300-character snippet */
+          Object.keys(searchIndex.entries).forEach(function(k){
+            var e = searchIndex.entries[k];
+            if (e.text == null){ e.text = e.snippet || ""; e.v = 1; delete e.snippet; }
+          });
+        }
+        if (r[1] && typeof r[1] === "object") searchFavs = r[1];
       })
       .catch(function(){ searchMemoryOnly = true; });
   }
   return searchLoaded;
 }
+function computeMeta(){
+  var keys = Object.keys(searchIndex.entries);
+  return {
+    count: keys.length,
+    known: keys.filter(function(k){ return searchIndex.entries[k].v === 2; })
+  };
+}
+var searchMetaReady = idbRun("readonly", function(s){ return s.get("searchMeta"); })
+  .then(function(m){
+    if (m && Array.isArray(m.known)){ searchMeta = m; return; }
+    /* saved by the previous version, which kept no meta */
+    return loadSearchIndex().then(function(){ searchMeta = computeMeta(); });
+  })
+  .catch(function(){ searchMemoryOnly = true; });
+
+var warnedMemoryOnly = false;
+function warnMemoryOnly(){
+  if (warnedMemoryOnly) return;
+  warnedMemoryOnly = true;
+  toast("瀏覽器不讓這個網頁存資料，爬文結果只在這次開著時有效。");
+}
 function saveSearchIndex(){
-  if (searchMemoryOnly) return Promise.resolve(false);
-  return idbRun("readwrite", function(s){ return s.put(searchIndex, SEARCH_KEY); })
+  var meta = computeMeta();
+  $("searchBadge").textContent = meta.count ? String(meta.count) : "";
+  if (searchMemoryOnly){ warnMemoryOnly(); return Promise.resolve(false); }
+  return idbRun("readwrite", function(s){ return [s.put(searchIndex, "searchIndex"), s.put(meta, "searchMeta")]; })
+    .then(function(){ searchMeta = meta; publishKnownTids(); return true; })
+    .catch(function(){ warnMemoryOnly(); return false; });
+}
+function saveSearchFavs(){
+  if (searchMemoryOnly){ warnMemoryOnly(); return Promise.resolve(false); }
+  return idbRun("readwrite", function(s){ return s.put(searchFavs, "searchFavs"); })
     .then(function(){ return true; })
-    .catch(function(){
-      toast("瀏覽器不讓這個網頁存資料，爬文結果只在這次開著時有效。");
-      return false;
-    });
+    .catch(function(){ warnMemoryOnly(); return false; });
+}
+/* the userscript on this page keeps the list, so a crawl skips the
+   threads stored here (only those saved for good) */
+function publishKnownTids(){
+  window.postMessage({ type: "eyny-reader-known", tids: searchMeta.known.slice() }, location.origin);
+}
+function onSearchHello(){ searchMetaReady.then(publishKnownTids); }
+function updateSearchBadge(){
+  $("searchBadge").textContent = searchMeta.count ? String(searchMeta.count) : "";
 }
 function boardKeyOf(b){
   if (!b) return "name:";
   return b.fid ? "fid:" + b.fid : "name:" + String(b.name || "");
 }
-function searchCount(){ return Object.keys(searchIndex.entries).length; }
-function updateSearchBadge(){
-  var n = searchCount();
-  $("searchBadge").textContent = n ? String(n) : "";
-}
 
 /* called through importAnyPayload: from the userscript, or a pasted
-   or clipboard payload when the reader URL is not the default one */
+   or clipboard payload when the reader URL is not the default one.
+   Version 2 payloads carry `text` (the opening) or `known` (already
+   stored here: only the list fields are refreshed); version 1 carries
+   a 300-character `snippet`. */
 function importCrawl(payload){
   if (!payload || !Array.isArray(payload.entries)) return false;
   var valid = payload.entries.filter(function(e){
     return e && /^\d+$/.test(String(e.tid)) && e.title && /^https?:\/\//i.test(String(e.url || ""));
   });
   if (!valid.length) return false;
-  var key = boardKeyOf(payload.board);
+  var key = boardKeyOf(payload.board), ver = Number(payload.version) || 1;
   loadSearchIndex().then(function(){
     var added = 0, now = Date.now();
     valid.forEach(function(e){
-      var tid = String(e.tid);
-      if (!searchIndex.entries[tid]) added++;
+      var tid = String(e.tid), prev = searchIndex.entries[tid];
+      var raw = typeof e.text === "string" ? e.text
+        : ver < 2 && typeof e.snippet === "string" ? e.snippet : null;
+      if (!prev) added++;
       searchIndex.entries[tid] = {
         tid: tid,
         title: String(e.title).slice(0, 200),
@@ -2875,8 +2989,9 @@ function importCrawl(payload){
         category: String(e.category || "").slice(0, 30),
         board: String((payload.board && payload.board.name) || "").slice(0, 60),
         boardKey: key,
-        snippet: String(e.snippet || "").slice(0, 400),
-        hidden: !!e.hidden,
+        text: raw !== null ? raw.slice(0, 4000) : prev ? prev.text || "" : "",
+        hidden: raw !== null ? !!e.hidden : !!(prev && prev.hidden),
+        v: raw !== null ? (ver >= 2 ? 2 : 1) : prev ? prev.v || 0 : 0,
         crawledAt: now
       };
     });
@@ -2889,46 +3004,169 @@ function importCrawl(payload){
     }
     pruneSearchIndex();
     return saveSearchIndex().then(function(){
-      updateSearchBadge();
-      openSearch();
-      toast("爬文完成：共 " + valid.length + " 篇，新的 " + added + " 篇。" + (payload.note ? payload.note : ""));
+      openSearch({ b: key });
+      toast("爬文完成：共 " + valid.length + " 篇，新的 " + added + " 篇。" + (payload.note || ""));
     });
   });
   return true;
 }
+/* drop the longest-unseen threads past SEARCH_MAX; starred ones stay */
 function pruneSearchIndex(){
-  var keys = Object.keys(searchIndex.entries);
-  if (keys.length <= SEARCH_MAX) return;
-  keys.sort(function(a, b){
-    return (searchIndex.entries[a].crawledAt || 0) - (searchIndex.entries[b].crawledAt || 0);
-  });
-  keys.slice(0, keys.length - SEARCH_MAX).forEach(function(k){ delete searchIndex.entries[k]; });
+  var all = Object.keys(searchIndex.entries), over = all.length - SEARCH_MAX;
+  if (over <= 0) return;
+  all.filter(function(k){ return !searchFavs[k]; })
+    .sort(function(a, b){
+      return (searchIndex.entries[a].crawledAt || 0) - (searchIndex.entries[b].crawledAt || 0);
+    })
+    .slice(0, over)
+    .forEach(function(k){ delete searchIndex.entries[k]; });
 }
 
-/* ---- rendering ---- */
+/* ---- reading an opening: synopsis and first chapter ----
+   A label counts as a synopsis heading only when bracketed, followed
+   by a colon, or alone on its line ("簡介什麼的…" is prose). */
+var NUM_ZH = "0-9０-９一二三四五六七八九十百千零〇两兩";
+var CHAPTER_RE = new RegExp("^(?:正文\\s*)?(?:第\\s*[" + NUM_ZH + "]+\\s*[章回節节話话集卷部篇]|楔子|序章|序幕|引子|chapter\\s*(?:0*1|one)\\b)", "i");
+var SYN_RE = /^([【\[〔『「《〈（(])?\s*(內容簡介|内容简介|作品簡介|作品简介|故事簡介|故事简介|小說簡介|小说简介|劇情簡介|剧情简介|內容介紹|内容介绍|作品介紹|作品介绍|簡介|简介|文案|導讀|导读)\s*([】\]〕』」》〉）)])?\s*([:：])?\s*/;
+var META_RE = /^[【\[〔『「《〈（(]?\s*(?:書名|书名|作者|類型|类型|類別|类别|狀態|状态|字數|字数|標籤|标签|主角|配角|其它|其他|出版|首發|首发|更新|連載|连载|完結|完结|來源|来源|備註|备注)\s*[】\]〕』」》〉）)]?\s*[:：]/;
+var RULE_RE = /^[\s\-=*~—_＝＊─━·.。…☆★◆◇○●※#]{3,}$/;
+var LABEL_RE = /^[【\[〔《〈][^】\]〕》〉]{1,12}[】\]〕》〉]$/;
+var derivedMap = new WeakMap();
+function derive(e){
+  var d = derivedMap.get(e);
+  if (d) return d;
+  var lines = String(e.text || "").split(/\n+/).map(function(s){ return s.trim(); }).filter(Boolean);
+  var chapAt = -1, syn = "", i, j;
+  for (i = 0; i < lines.length; i++){
+    if (lines[i].length <= 40 && CHAPTER_RE.test(lines[i])){ chapAt = i; break; }
+  }
+  var limit = chapAt < 0 ? lines.length : chapAt;
+  for (i = 0; i < limit && !syn; i++){
+    var m = lines[i].match(SYN_RE);
+    if (!m) continue;
+    var rest = lines[i].slice(m[0].length).trim();
+    if (!((m[1] && m[3]) || m[4] || !rest)) continue;
+    var parts = rest ? [rest] : [], size = rest.length;
+    for (j = i + 1; j < limit && size < 500; j++){
+      if (META_RE.test(lines[j]) || RULE_RE.test(lines[j]) || LABEL_RE.test(lines[j]) || SYN_RE.test(lines[j])) break;
+      parts.push(lines[j]);
+      size += lines[j].length;
+    }
+    if (size >= 15) syn = parts.join("\n");
+  }
+  d = {
+    lines: lines,
+    syn: syn,
+    chapAt: chapAt,
+    chapTitle: chapAt >= 0 ? lines[chapAt] : "",
+    chap: chapAt >= 0 ? lines.slice(chapAt + 1).join("\n") : "",
+    hay: [e.title, e.text, e.author, e.category, e.board].join("\n").toLowerCase()
+  };
+  derivedMap.set(e, d);
+  return d;
+}
+/* about 100 characters for the list: the synopsis, else the start of
+   chapter 1, else the opening; with keywords, around the first match */
+function listSnippet(e, terms){
+  var d = derive(e);
+  if (!d.lines.length) return null;
+  var sources = [];
+  if (d.syn) sources.push({ label: "簡介", text: d.syn });
+  if (d.chap) sources.push({ label: d.chapTitle, text: d.chap });
+  sources.push({ label: "開頭", text: d.lines.join("\n") });
+  var pick = sources[0], at = -1, i;
+  for (i = 0; i < sources.length && terms.length && at < 0; i++){
+    var low = sources[i].text.toLowerCase();
+    terms.forEach(function(t){
+      var k = low.indexOf(t);
+      if (k >= 0 && (at < 0 || k < at)) at = k;
+    });
+    if (at >= 0) pick = sources[i];
+  }
+  var flat = pick.text.replace(/\n/g, " ");
+  var start = at > 50 ? at - 25 : 0;
+  return {
+    label: pick.label,
+    text: (start ? "…" : "") + flat.slice(start, start + 100) + (start + 100 < flat.length ? "…" : "")
+  };
+}
+function emptyReason(e){
+  if (e.hidden) return "（要登入或回覆才看得到內容）";
+  if (!e.v) return "（還沒抓到內容，下次爬這個版會再試）";
+  return "（沒抓到內容）";
+}
+
+/* ---- route: #search?q=&b=&f=&s=&t= ---- */
+function readRoute(){
+  var h = location.hash;
+  if (h !== "#search" && h.indexOf("#search?") !== 0) return null;
+  var p = new URLSearchParams(h.slice(8));
+  return { q: p.get("q") || "", b: p.get("b") || "", f: p.get("f") === "1" ? "1" : "", s: p.get("s") || "", t: p.get("t") || "" };
+}
+function routeHash(r){
+  var p = new URLSearchParams();
+  if (r.q) p.set("q", r.q);
+  if (r.b) p.set("b", r.b);
+  if (r.f) p.set("f", r.f);
+  if (r.s && r.s !== "new") p.set("s", r.s);
+  if (r.t) p.set("t", r.t);
+  var qs = p.toString();
+  return "#search" + (qs ? "?" + qs : "");
+}
+function uiFilters(){
+  return { q: $("sQuery").value.trim(), b: $("sBoard").value, f: $("sFav").value, s: $("sSort").value };
+}
+function applyRoute(){
+  var r = readRoute();
+  if (!r){ hideSearch(); return; }
+  showSearchView();
+  loadSearchIndex().then(function(){
+    if (!readRoute()) return;
+    renderBoardOptions();
+    renderFavOption();
+    $("sQuery").value = r.q;
+    $("sBoard").value = r.b;
+    if ($("sBoard").value !== r.b) $("sBoard").value = "";
+    $("sFav").value = r.f;
+    $("sSort").value = ["replies", "crawled", "faved"].indexOf(r.s) >= 0 ? r.s : "new";
+    renderSearch();
+    if (r.t && searchIndex.entries[r.t]) showDetail(r.t); else hideDetail();
+  });
+}
+function onFiltersChanged(){
+  history.replaceState(history.state, "", routeHash(uiFilters()));
+  renderSearch();
+}
+
+/* ---- list ---- */
 function searchTerms(){
   return $("sQuery").value.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
 }
 function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 function highlight(text, terms){
   text = String(text || "");
-  if (!terms.length) return esc(text);
+  if (!terms || !terms.length) return esc(text);
   var re = new RegExp("(" + terms.map(escRe).join("|") + ")", "gi");
   return text.split(re).map(function(part, i){
     return i % 2 ? "<mark>" + esc(part) + "</mark>" : esc(part);
   }).join("");
 }
-/* about 100 characters, moved to the first match when it is further in */
-function snippetView(e, terms){
-  var s = e.snippet || "";
-  if (!s) return "";
-  var low = s.toLowerCase(), at = -1;
-  terms.forEach(function(t){
-    var i = low.indexOf(t);
-    if (i >= 0 && (at < 0 || i < at)) at = i;
-  });
-  var start = at > 60 ? at - 30 : 0;
-  return (start > 0 ? "…" : "") + s.slice(start, start + 100) + (start + 100 < s.length ? "…" : "");
+function metaParts(e, hideBoard, terms){
+  var meta = [];
+  if (e.category) meta.push('<span class="cat">' + esc(e.category) + "</span>");
+  if (e.board && !hideBoard) meta.push(esc(e.board));
+  if (e.author) meta.push(highlight(e.author, terms));
+  if (e.date) meta.push(esc(e.date));
+  if (e.replies != null) meta.push("回覆 " + e.replies);
+  if (e.views != null) meta.push("觀看 " + e.views);
+  return meta;
+}
+function favCount(){
+  return Object.keys(searchFavs).filter(function(k){ return searchIndex.entries[k]; }).length;
+}
+function renderFavOption(){
+  var n = favCount();
+  $("sFav").options[1].textContent = "★ 我的最愛" + (n ? "（" + n + "）" : "");
 }
 function renderBoardOptions(){
   var sel = $("sBoard"), cur = sel.value;
@@ -2940,40 +3178,49 @@ function renderBoardOptions(){
   }).join("");
   sel.value = keys.indexOf(cur) >= 0 ? cur : "";
 }
+function starHtml(tid){
+  var on = !!searchFavs[tid];
+  return '<button class="s-star" type="button" data-fav="' + esc(tid) + '" aria-pressed="' + on +
+    '" aria-label="' + (on ? "移出我的最愛" : "加入我的最愛") + '">' + (on ? "★" : "☆") + "</button>";
+}
 function renderSearch(){
+  var f = uiFilters(), key = [f.q, f.b, f.f, f.s].join("\u0001");
+  if (key !== searchRendered){ searchShown = SEARCH_PAGE; searchRendered = key; }
   var all = Object.keys(searchIndex.entries).map(function(k){ return searchIndex.entries[k]; });
-  var terms = searchTerms(), board = $("sBoard").value, sort = $("sSort").value;
+  var terms = searchTerms();
   var list = all.filter(function(e){
-    if (board && e.boardKey !== board) return false;
+    if (f.b && e.boardKey !== f.b) return false;
+    if (f.f && !searchFavs[e.tid]) return false;
     if (!terms.length) return true;
-    var hay = [e.title, e.snippet, e.author, e.category, e.board].join("\n").toLowerCase();
+    var hay = derive(e).hay;
     return terms.every(function(t){ return hay.indexOf(t) >= 0; });
   });
   list.sort(function(a, b){
-    if (sort === "replies") return (b.replies || 0) - (a.replies || 0) || Number(b.tid) - Number(a.tid);
-    if (sort === "crawled") return (b.crawledAt || 0) - (a.crawledAt || 0) || Number(b.tid) - Number(a.tid);
-    return Number(b.tid) - Number(a.tid);   /* thread ids grow with posting time */
+    var byTid = Number(b.tid) - Number(a.tid);   /* thread ids grow with posting time */
+    if (f.s === "replies") return (b.replies || 0) - (a.replies || 0) || byTid;
+    if (f.s === "crawled") return (b.crawledAt || 0) - (a.crawledAt || 0) || byTid;
+    if (f.s === "faved") return (searchFavs[b.tid] || 0) - (searchFavs[a.tid] || 0) || byTid;
+    return byTid;
   });
-  var filtered = terms.length || board;
+  var filtered = terms.length || f.b || f.f;
   $("sCount").textContent = all.length ? (filtered ? "符合 " + list.length + " / " + all.length + " 篇" : "共 " + all.length + " 篇") : "";
   if (!all.length){
     $("sList").innerHTML = '<div class="s-empty"><b>還沒有爬文資料</b><br>裝好「擷取腳本」後，到 EYNY 版面的文章列表頁點右下角「🔍 爬這個版」，抓完會自動回到這裡。</div>';
   } else if (!list.length){
-    $("sList").innerHTML = '<div class="s-empty">找不到符合的文章，換個關鍵字試試。</div>';
+    $("sList").innerHTML = '<div class="s-empty">' + (f.f && !favCount()
+      ? "還沒有收藏的文章。點文章右上角的 ☆ 就能加入我的最愛。"
+      : "找不到符合的文章，換個關鍵字試試。") + "</div>";
   } else {
     $("sList").innerHTML = list.slice(0, searchShown).map(function(e){
-      var snip = snippetView(e, terms), meta = [];
-      if (e.category) meta.push('<span class="cat">' + esc(e.category) + "</span>");
-      if (e.board && !board) meta.push(esc(e.board));
-      if (e.author) meta.push(highlight(e.author, terms));
-      if (e.date) meta.push(esc(e.date));
-      if (e.replies != null) meta.push("回覆 " + e.replies);
-      if (e.views != null) meta.push("觀看 " + e.views);
-      return '<article class="s-item">' +
-        '<a class="s-title" href="' + esc(e.url) + '" target="_blank" rel="noopener">' + highlight(e.title, terms) + "</a>" +
-        '<div class="s-meta">' + meta.join("・") + "</div>" +
-        (snip ? '<p class="s-snip">' + highlight(snip, terms) + "</p>"
-              : '<p class="s-snip muted">' + (e.hidden ? "（要登入或回覆才看得到內容）" : "（沒抓到摘要）") + "</p>") +
+      var snip = listSnippet(e, terms);
+      var detail = esc(routeHash({ q: f.q, b: f.b, f: f.f, s: f.s, t: e.tid }));
+      return '<article class="s-item">' + starHtml(e.tid) +
+        '<a class="s-title" href="' + detail + '" data-open="' + esc(e.tid) + '">' + highlight(e.title, terms) + "</a>" +
+        '<div class="s-meta">' + metaParts(e, !!f.b, terms).join("・") + "</div>" +
+        (snip ? '<p class="s-snip"><span class="s-src">' + esc(snip.label) + "</span>" + highlight(snip.text, terms) + "</p>"
+              : '<p class="s-snip muted">' + emptyReason(e) + "</p>") +
+        '<div class="s-actions"><a class="s-link" href="' + detail + '" data-open="' + esc(e.tid) + '">簡介與試讀</a>' +
+        '<a class="s-link" href="' + esc(e.url) + '" target="_blank" rel="noopener">EYNY 原文 ↗</a></div>' +
         "</article>";
     }).join("");
   }
@@ -2988,19 +3235,97 @@ function renderSearch(){
   $("sClear").hidden = !all.length;
 }
 
-/* ---- open / close: a history entry, so the phone's back gesture
-   returns to the shelf instead of leaving the reader ---- */
-function showSearch(){
-  var v = $("searchView");
-  if (v.hidden){
-    v.hidden = false;
-    $("homeView").inert = true;
-    document.body.style.overflow = "hidden";
-    searchShown = SEARCH_PAGE;
+/* ---- detail ---- */
+function paras(text, terms){
+  return text.split("\n").filter(Boolean).map(function(l){ return "<p>" + highlight(l, terms) + "</p>"; }).join("");
+}
+function renderDetail(e){
+  var d = derive(e), terms = searchTerms(), html = [];
+  html.push('<h2 class="d-title" id="sdTitle">' + highlight(e.title, terms) + "</h2>");
+  html.push('<div class="s-meta">' + metaParts(e, false, terms).join("・") + "</div>");
+  if (!d.lines.length){
+    html.push('<p class="d-note">' + (e.hidden
+      ? "這篇要登入或回覆才看得到內容，請按右上角「EYNY 原文」。"
+      : "沒抓到這篇的內容，請按右上角「EYNY 原文」看看。") + "</p>");
+  } else {
+    if (d.syn) html.push('<section class="d-sec"><h3>簡介</h3><div class="d-text">' + paras(d.syn, terms) + "</div></section>");
+    if (d.chap) html.push('<section class="d-sec"><h3>試讀：' + esc(d.chapTitle) + '</h3><div class="d-text">' + paras(d.chap, terms) + "</div></section>");
+    var all = paras(d.lines.join("\n"), terms);
+    if (d.syn || d.chap) html.push('<details class="d-sec"><summary>完整開頭（含前言）</summary><div class="d-text">' + all + "</div></details>");
+    else html.push('<section class="d-sec"><h3>開頭</h3><div class="d-text">' + all + "</div></section>");
+    html.push('<p class="d-note">' + (e.v === 1
+      ? "這篇是舊版腳本爬的，只存了開頭 300 字。擷取腳本更新到 1.2 版後再爬一次這個版，就會補上簡介和第一章。"
+      : "這裡只存了開頭約 3000 字。想看完整內容，按右上角「EYNY 原文」，在原文頁點「📖 擷取小說」就能加入書架。") + "</p>");
   }
-  loadSearchIndex().then(function(){ renderBoardOptions(); renderSearch(); });
+  $("sdBody").innerHTML = html.join("");
+  $("sdOrig").href = e.url;
+  updateDetailFav();
+}
+function updateDetailFav(){
+  var on = !!searchFavs[detailTid];
+  $("sdFav").textContent = on ? "★ 已收藏" : "☆ 收藏";
+  $("sdFav").setAttribute("aria-pressed", on ? "true" : "false");
+}
+function showDetail(tid){
+  var e = searchIndex.entries[tid];
+  if (!e){ hideDetail(); return; }
+  var v = $("sDetail"), wasHidden = v.hidden;
+  detailTid = tid;
+  renderDetail(e);
+  if (wasHidden){
+    v.hidden = false;
+    $("searchView").inert = true;
+  }
+  v.scrollTop = 0;
+  focusQuietly($("sdBack"));
+}
+function hideDetail(){
+  var v = $("sDetail");
+  if (v.hidden) return;
+  v.hidden = true;
+  $("searchView").inert = false;
+  var link = $("sList").querySelector('[data-open="' + detailTid + '"]');
+  if (link) focusQuietly(link);
+  detailTid = "";
+}
+function openDetail(tid){
+  var r = uiFilters();
+  r.t = tid;
+  history.pushState({ view: "search", detail: tid }, "", routeHash(r));
+  showDetail(tid);
+}
+function closeDetail(){
+  var st = history.state;
+  if (st && st.detail){ history.back(); return; }
+  history.replaceState(st, "", routeHash(uiFilters()));
+  hideDetail();
+}
+
+/* ---- favourites ---- */
+function toggleFav(tid){
+  if (!searchIndex.entries[tid]) return;
+  if (searchFavs[tid]) delete searchFavs[tid]; else searchFavs[tid] = Date.now();
+  saveSearchFavs();
+  var on = !!searchFavs[tid];
+  $("sList").querySelectorAll('[data-fav="' + tid + '"]').forEach(function(btn){
+    btn.outerHTML = starHtml(tid);
+  });
+  if (detailTid === tid) updateDetailFav();
+  renderFavOption();
+  toast(on ? "已加入我的最愛" : "已移出我的最愛");
+}
+
+/* ---- open / close: history entries, so the phone's back gesture
+   steps detail → list → shelf instead of leaving the reader ---- */
+function showSearchView(){
+  var v = $("searchView");
+  if (!v.hidden) return;
+  v.hidden = false;
+  $("homeView").inert = true;
+  document.body.style.overflow = "hidden";
 }
 function hideSearch(){
+  hideDetail();
   var v = $("searchView");
   if (v.hidden) return;
   v.hidden = true;
@@ -3009,52 +3334,73 @@ function hideSearch(){
   updateSearchBadge();
   focusQuietly($("openSearchBtn"));
 }
-function openSearch(){
-  if (location.hash !== "#search") history.pushState({ view: "search" }, "", "#search");
-  showSearch();
+function openSearch(r){
+  var hash = routeHash(r || {});
+  if (readRoute()) history.replaceState(history.state, "", hash);
+  else history.pushState({ view: "search" }, "", hash);
+  applyRoute();
 }
 function closeSearch(){
-  if (history.state && history.state.view === "search"){ history.back(); return; }
-  hideSearch();
-  if (location.hash === "#search") history.replaceState(null, "", location.pathname + location.search);
+  var st = history.state;
+  if (st && st.view === "search" && !st.detail){ history.back(); return; }
+  history.replaceState(null, "", location.pathname + location.search);
+  applyRoute();
 }
-window.addEventListener("popstate", function(){
-  if (location.hash === "#search") showSearch(); else hideSearch();
-});
+window.addEventListener("popstate", applyRoute);
 document.addEventListener("keydown", function(e){
   if (e.key !== "Escape" || $("searchView").hidden) return;
   if ($("readerView").classList.contains("open") || $("modalBack").classList.contains("show")) return;
-  closeSearch();
+  if (!$("sDetail").hidden) closeDetail(); else closeSearch();
 });
 
 var searchTimer = null;
-function rerenderSearch(){ searchShown = SEARCH_PAGE; renderSearch(); }
 $("sQuery").addEventListener("input", function(){
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(rerenderSearch, 120);
+  searchTimer = setTimeout(onFiltersChanged, 150);
 });
-$("sBoard").addEventListener("change", rerenderSearch);
-$("sSort").addEventListener("change", rerenderSearch);
+$("sBoard").addEventListener("change", onFiltersChanged);
+$("sFav").addEventListener("change", onFiltersChanged);
+$("sSort").addEventListener("change", onFiltersChanged);
 $("sMore").addEventListener("click", function(){ searchShown += SEARCH_PAGE; renderSearch(); });
 $("sBack").addEventListener("click", closeSearch);
+$("sdBack").addEventListener("click", closeDetail);
+$("sdFav").addEventListener("click", function(){ toggleFav(detailTid); });
+$("sList").addEventListener("click", function(ev){
+  var star = ev.target.closest("[data-fav]");
+  if (star){ toggleFav(star.getAttribute("data-fav")); return; }
+  var open = ev.target.closest("[data-open]");
+  if (open && ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey){
+    ev.preventDefault();
+    openDetail(open.getAttribute("data-open"));
+  }
+});
 $("openSearchBtn").addEventListener("click", function(){
   openSearch();
   focusQuietly($("sQuery"));
 });
 $("sClear").addEventListener("click", function(){
-  confirmModal("清除爬文資料？", "所有爬到的文章摘要會從這個瀏覽器刪除，書架不受影響。", "清除")
+  var n = favCount();
+  confirmModal("清除爬文資料？",
+    "爬到的文章會從這個瀏覽器刪除" + (n ? "，我的最愛（" + n + " 篇）會保留" : "") + "。書架不受影響。", "清除")
     .then(function(yes){
       if (!yes) return;
-      searchIndex = { entries: {}, boards: {} };
+      var keep = {}, boards = {};
+      Object.keys(searchFavs).forEach(function(k){
+        var e = searchIndex.entries[k];
+        if (!e) return;
+        keep[k] = e;
+        if (searchIndex.boards[e.boardKey]) boards[e.boardKey] = searchIndex.boards[e.boardKey];
+      });
+      searchIndex = { entries: keep, boards: boards };
       saveSearchIndex().then(function(){
-        renderBoardOptions(); renderSearch(); updateSearchBadge();
+        renderBoardOptions(); renderSearch();
         toast("已清除爬文資料");
       });
     });
 });
 
-loadSearchIndex().then(updateSearchBadge);
-if (location.hash === "#search") showSearch();
+searchMetaReady.then(updateSearchBadge);
+if (readRoute()) applyRoute();
 </script>
 </body>
 </html>
