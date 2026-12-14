@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         EYNY 小說擷取
 // @namespace    https://ref45638.github.io/eyny-reader/
-// @version      1.0.0
-// @description  在 EYNY 文章頁加一顆「擷取小說」按鈕：自動翻頁抓樓主正文，直接送上 EYNY 小說閱讀器的書架。
+// @version      1.1.0
+// @description  EYNY 文章頁加「擷取小說」按鈕，自動翻頁抓樓主正文送上閱讀器書架；版面列表頁加「爬這個版」，抓各篇開頭摘要到閱讀器的爬文搜尋。
 // @match        *://*.eyny.com/*
 // @match        https://ref45638.github.io/eyny-reader/*
 // @grant        GM.getValue
@@ -30,10 +30,15 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.0.0";
+  var VERSION = "1.1.0";
   var DEFAULT_READER_URL = "https://ref45638.github.io/eyny-reader/";
-  var KEY_PENDING = "pendingImport";
+  var KEY_PENDING = "pendingImport";   /* a book for the shelf */
+  var KEY_CRAWL = "pendingCrawl";      /* crawl results for the search view */
+  var KEY_CACHE = "crawlCache";        /* tid -> snippet, so re-crawls skip known threads */
   var KEY_READER = "readerUrl";
+  var CRAWL_DELAY = 1000;              /* ms between requests: about one page a second */
+  var SNIPPET_LEN = 300;
+  var CACHE_MAX = 5000;
 
   /* ---------- storage: GM.* (Promise API: Greasemonkey 4, Userscripts
      on iOS) or GM_* (Tampermonkey, Violentmonkey) ---------- */
@@ -68,11 +73,15 @@
     function post(msg) { window.postMessage(msg, location.origin); }
     gmSet(KEY_READER, location.origin + location.pathname).catch(function () {});
     post({ type: "eyny-userscript-hello", version: VERSION });
-
-    gmGet(KEY_PENDING, "").then(function (raw) {
+    deliver(KEY_PENDING, "eyny-reader-import");
+    deliver(KEY_CRAWL, "eyny-reader-crawl");
+  }
+  function deliver(key, type) {
+    function post(msg) { window.postMessage(msg, location.origin); }
+    gmGet(key, "").then(function (raw) {
       if (!raw) return;
       var payload;
-      try { payload = JSON.parse(raw); } catch (e) { gmDelete(KEY_PENDING); return; }
+      try { payload = JSON.parse(raw); } catch (e) { gmDelete(key); return; }
       var acked = false, tries = 0;
       function onAck(e) {
         var d = e.data;
@@ -80,30 +89,39 @@
         if (String(d.importId) !== String(payload.importId)) return;
         acked = true;
         window.removeEventListener("message", onAck);
-        gmDelete(KEY_PENDING);
+        gmDelete(key);
       }
       window.addEventListener("message", onAck);
       /* the reader ignores repeats of the same importId, so retrying
          until it answers is safe */
       (function send() {
         if (acked || tries++ >= 8) return;
-        post({ type: "eyny-reader-import", from: "userscript", payload: payload });
+        post({ type: type, from: "userscript", payload: payload });
         setTimeout(send, 800);
       })();
     });
   }
 
-  /* =================== EYNY thread page =================== */
+  /* =================== EYNY pages =================== */
   function initEyny() {
     if (typeof GM_registerMenuCommand === "function") {
       GM_registerMenuCommand("設定閱讀器網址", setReaderUrl);
+      GM_registerMenuCommand("清除爬文快取", function () {
+        gmDelete(KEY_CACHE).then(function () { alert("已清除爬文快取，下次會重新抓每篇摘要。"); });
+      });
     }
-    if (!document.getElementById("postlist") && !document.querySelector(".t_f")) return;
     if (document.getElementById("eynyReaderGo")) return;
+    if (document.getElementById("postlist") || document.querySelector(".t_f")) {
+      addFloatingButton("📖 擷取小說", extract);
+    } else if (isListPage(document)) {
+      addFloatingButton("🔍 爬這個版", crawl);
+    }
+  }
+  function addFloatingButton(label, action) {
     var b = document.createElement("button");
     b.id = "eynyReaderGo";
     b.type = "button";
-    b.textContent = "📖 擷取小說";
+    b.textContent = label;
     b.style.cssText =
       "position:fixed;right:16px;bottom:calc(20px + env(safe-area-inset-bottom, 0px));" +
       "z-index:2147483646;background:#b3402a;color:#fdf3ec;border:0;border-radius:999px;" +
@@ -113,7 +131,7 @@
       if (b.disabled) return;
       b.disabled = true;
       b.style.opacity = ".6";
-      extract().then(function () {
+      Promise.resolve(action()).then(function () {
         b.disabled = false;
         b.style.opacity = "";
       });
@@ -133,7 +151,7 @@
 
   /* ---------- overlay ---------- */
   var overlay, statusEl, actionBtn, cancelled;
-  function openOverlay() {
+  function openOverlay(titleText) {
     overlay = document.createElement("div");
     overlay.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;background:rgba(16,29,27,.72);" +
@@ -144,7 +162,7 @@
       "width:92vw;text-align:center;box-shadow:0 18px 50px rgba(0,0,0,.4)";
     var head = document.createElement("div");
     head.style.cssText = "font-size:19px;font-weight:700;margin-bottom:10px";
-    head.textContent = "擷取小說中";
+    head.textContent = titleText || "擷取小說中";
     statusEl = document.createElement("div");
     statusEl.style.cssText = "font-size:14.5px;line-height:1.8;color:#5c5344;white-space:pre-line";
     actionBtn = document.createElement("button");
@@ -285,21 +303,193 @@
         type: "eyny-reader-import", version: 1, importId: Date.now(),
         title: res.title || document.title, author: op, sourceUrl: threadUrl,
         posts: texts, note: note
-      });
+      }, KEY_PENDING, "擷取完成（共 " + texts.length + " 樓），正在送到閱讀器…");
     } catch (err) {
       fail("擷取中斷了（" + ((err && err.message) || "網路錯誤") + "）。請重新整理頁面後再按一次。");
     }
   }
 
+  /* =================== EYNY list page: crawl ===================
+     Reads up to N list pages, then the first page of every thread for
+     an opening snippet, one request a second, and stops on a refusal
+     (403 / 429 / 503 or a challenge page) so the account is not
+     hammered. Snippets are cached by thread id, so crawling the same
+     board again only fetches threads it has not seen. */
+  function isListPage(doc) {
+    return !!(doc.getElementById("threadlisttableid") ||
+      doc.querySelector("tbody[id^='normalthread_']") ||
+      /[?&]mod=forumdisplay|\/forum-\d+-\d+\.html/.test(location.href));
+  }
+  function tidOf(href) {
+    var m = String(href || "").match(/[?&]tid=(\d+)/) || String(href || "").match(/thread-(\d+)-/);
+    return m ? m[1] : "";
+  }
+  function fidOf(href) {
+    var m = String(href || "").match(/[?&]fid=(\d+)/) || String(href || "").match(/forum-(\d+)-/);
+    return m ? m[1] : "";
+  }
+  function numOf(s) {
+    var m = String(s || "").replace(/,/g, "").match(/\d+/);
+    return m ? Number(m[0]) : null;
+  }
+  function boardOf(doc, url) {
+    var h = doc.querySelector(".bm_h h1 a, .bm_h h1, #ct h1 a, #ct h1");
+    var name = h ? h.textContent.replace(/\s+/g, " ").trim() : "";
+    if (!name) name = (doc.title || "").split(/\s+[-|_]\s+/)[0].trim();
+    return { name: name || "未命名版面", url: url, fid: fidOf(url) };
+  }
+  function parseList(doc, baseUrl) {
+    var items = [];
+    doc.querySelectorAll("tbody[id^='normalthread_']").forEach(function (row) {
+      var a = row.querySelector("a.xst") || row.querySelector("th a[href*='viewthread'], th a[href*='thread-']");
+      if (!a) return;
+      var url = new URL(a.getAttribute("href"), baseUrl).href;
+      var tid = tidOf(url) || ((row.id.match(/\d+/) || [""])[0]);
+      if (!tid) return;
+      var by = row.querySelector("td.by");
+      var cite = by && (by.querySelector("cite a") || by.querySelector("cite"));
+      var dateEl = by && (by.querySelector("em span[title]") || by.querySelector("em span") || by.querySelector("em"));
+      var numTd = row.querySelector("td.num");
+      var typeEl = row.querySelector("th em a");
+      items.push({
+        tid: tid,
+        title: a.textContent.replace(/\s+/g, " ").trim(),
+        url: url,
+        author: cite ? cite.textContent.trim() : "",
+        date: dateEl ? (dateEl.getAttribute("title") || dateEl.textContent || "").trim() : "",
+        replies: numTd ? numOf((numTd.querySelector("a") || numTd).textContent) : null,
+        views: numTd && numTd.querySelector("em") ? numOf(numTd.querySelector("em").textContent) : null,
+        category: typeEl ? typeEl.textContent.replace(/[\[\]]/g, "").trim() : ""
+      });
+    });
+    if (!items.length) {
+      /* unfamiliar markup: any link that looks like a thread */
+      var seen = {};
+      doc.querySelectorAll("a[href*='viewthread'], a[href*='thread-']").forEach(function (a) {
+        var url = new URL(a.getAttribute("href"), baseUrl).href;
+        var tid = tidOf(url), title = a.textContent.replace(/\s+/g, " ").trim();
+        if (!tid || seen[tid] || title.length < 4 || /^\d+$/.test(title)) return;
+        seen[tid] = 1;
+        items.push({ tid: tid, title: title, url: url, author: "", date: "", replies: null, views: null, category: "" });
+      });
+    }
+    var next = doc.querySelector(".pg a.nxt, a.nxt");
+    var nextHref = next ? next.getAttribute("href") : null;
+    var pbn = doc.getElementById("autopbn");
+    if (!nextHref && pbn && pbn.getAttribute("rel")) nextHref = pbn.getAttribute("rel");
+    return { items: items, nextUrl: nextHref ? new URL(nextHref, baseUrl).href : null };
+  }
+  function isChallenge(doc) {
+    return /just a moment|attention required|cloudflare/i.test(doc.title || "");
+  }
+  function snippetOf(doc) {
+    var first = parseDoc(doc).posts[0];
+    var text = first ? first.text : "";
+    text = text.replace(/本帖最後由.{0,40}?編輯/g, "").replace(/\s+/g, " ").trim();
+    var bodyText = (doc.body && doc.body.textContent) || "";
+    var hidden = !text || (text.length < 200 && LOGIN_RE.test(text)) || (!first && LOGIN_RE.test(bodyText));
+    return { snippet: hidden && text.length < 40 ? "" : text.slice(0, SNIPPET_LEN), hidden: !!hidden };
+  }
+  function refusal(err) {
+    var m = String((err && err.message) || "").match(/HTTP (403|429|503)/);
+    return m ? m[1] : "";
+  }
+
+  async function crawl() {
+    var input = prompt("要爬幾頁列表？（1～50 頁。每頁約 30～50 篇，大約每秒抓 1 篇）", "10");
+    if (input == null) return;
+    var maxPages = Math.max(1, Math.min(50, parseInt(input, 10) || 10));
+    openOverlay("爬文中");
+    var cache = {};
+    try { cache = JSON.parse(await gmGet(KEY_CACHE, "{}")) || {}; } catch (e) { cache = {}; }
+    var listUrl = location.href.split("#")[0];
+    var board = boardOf(document, listUrl);
+    var items = [], seenTid = {}, page = 0, doc = document, url = listUrl, stop = "";
+
+    /* 1. list pages */
+    while (true) {
+      var data = parseList(doc, url);
+      data.items.forEach(function (it) {
+        if (!seenTid[it.tid]) { seenTid[it.tid] = 1; items.push(it); }
+      });
+      page++;
+      setStatus("讀列表第 " + page + " / " + maxPages + " 頁，找到 " + items.length + " 篇");
+      if (cancelled || !data.nextUrl || page >= maxPages) break;
+      await sleep(CRAWL_DELAY);
+      try {
+        doc = await fetchDoc(data.nextUrl);
+        url = data.nextUrl;
+        if (isChallenge(doc)) { stop = "EYNY 要求驗證，先停在列表第 " + page + " 頁。"; break; }
+      } catch (err) {
+        stop = refusal(err)
+          ? "EYNY 拒絕了請求（HTTP " + refusal(err) + "），先停在列表第 " + page + " 頁。"
+          : "列表第 " + (page + 1) + " 頁讀取失敗，先用已讀到的。";
+        break;
+      }
+    }
+    if (!items.length) {
+      fail("這一頁找不到文章列表。請在 EYNY 版面的文章列表頁再按一次。");
+      return;
+    }
+
+    /* 2. one snippet per thread, skipping cached ones */
+    var todo = items.filter(function (it) { return !cache[it.tid]; });
+    var cached = items.length - todo.length, failed = 0, started = Date.now();
+    for (var i = 0; i < todo.length && !cancelled && !stop; i++) {
+      var left = todo.length - i;
+      var per = i ? (Date.now() - started) / i : CRAWL_DELAY + 500;
+      setStatus("抓文章摘要 " + (i + 1) + " / " + todo.length +
+        (cached ? "（另有 " + cached + " 篇已抓過）" : "") +
+        "\n約剩 " + Math.max(1, Math.round(left * per / 60000)) + " 分鐘，請停在這個分頁");
+      try {
+        var tdoc = await fetchDoc(todo[i].url);
+        if (isChallenge(tdoc)) { stop = "EYNY 要求驗證，先停下來。"; break; }
+        var s = snippetOf(tdoc);
+        cache[todo[i].tid] = { snippet: s.snippet, hidden: s.hidden, at: Date.now() };
+      } catch (err) {
+        if (refusal(err)) { stop = "EYNY 拒絕了請求（HTTP " + refusal(err) + "），先停下來。"; break; }
+        failed++;
+      }
+      if (i % 25 === 24) await saveCache(cache);
+      if (i < todo.length - 1) await sleep(CRAWL_DELAY);
+    }
+    await saveCache(cache);
+
+    var entries = items.map(function (it) {
+      var c = cache[it.tid];
+      return {
+        tid: it.tid, title: it.title, url: it.url, author: it.author, date: it.date,
+        replies: it.replies, views: it.views, category: it.category,
+        snippet: c ? c.snippet : "", hidden: c ? c.hidden : false
+      };
+    });
+    var notes = [];
+    if (stop) notes.push(stop);
+    else if (cancelled) notes.push("已停止，先存抓到的部分。");
+    if (failed) notes.push(failed + " 篇沒抓到摘要。");
+    await handOff({
+      type: "eyny-crawl", version: 1, importId: Date.now(),
+      board: board, entries: entries, note: notes.join("")
+    }, KEY_CRAWL, "爬文完成（共 " + entries.length + " 篇），正在送到閱讀器…");
+  }
+  function saveCache(cache) {
+    var keys = Object.keys(cache);
+    if (keys.length > CACHE_MAX) {
+      keys.sort(function (a, b) { return (cache[a].at || 0) - (cache[b].at || 0); });
+      keys.slice(0, keys.length - CACHE_MAX).forEach(function (k) { delete cache[k]; });
+    }
+    return gmSet(KEY_CACHE, JSON.stringify(cache)).catch(function () {});
+  }
+
   /* ---------- hand-off to the reader ---------- */
-  async function handOff(payload) {
+  async function handOff(payload, key, message) {
     var readerUrl = (await gmGet(KEY_READER, DEFAULT_READER_URL)) || DEFAULT_READER_URL;
     /* only reader pages in @match run this script and can pick the
-       book up from script storage */
+       payload up from script storage */
     if (readerUrl.indexOf(DEFAULT_READER_URL) === 0) {
       try {
-        setStatus("擷取完成（共 " + payload.posts.length + " 樓），正在送到閱讀器…");
-        await gmSet(KEY_PENDING, JSON.stringify(payload));
+        setStatus(message);
+        await gmSet(key, JSON.stringify(payload));
         location.assign(readerUrl);
         return;
       } catch (e) { /* storage full or unavailable: use the clipboard */ }
@@ -329,7 +519,8 @@
     setStatus("擷取完成，正在複製並前往閱讀器…");
     copyText(text).then(go).catch(function () {
       /* clipboard writes need a fresh tap after the long extraction */
-      setStatus("擷取完成（共 " + payload.posts.length + " 樓）。\n按下面按鈕複製擷取資料並前往閱讀器。");
+      var count = (payload.posts || payload.entries || []).length;
+      setStatus("完成（共 " + count + (payload.entries ? " 篇" : " 樓") + "）。\n按下面按鈕複製資料並前往閱讀器。");
       setAction("複製並前往閱讀器", function () {
         copyText(text).then(go).catch(function () {
           fail("瀏覽器擋下了自動複製。請長按下面文字框全選複製，再到閱讀器「貼文字」分頁貼上匯入。");

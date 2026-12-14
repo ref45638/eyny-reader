@@ -379,6 +379,7 @@
     <h2>我的書架</h2>
     <span class="count" id="shelfCount"></span>
     <span class="spacer"></span>
+    <button class="btn ghost small" id="openSearchBtn" type="button">🔍 爬文搜尋<span id="searchBadge"></span></button>
   </div>
   <div class="shelf" id="shelf"></div>
   <div class="shelf-tools">
@@ -419,7 +420,13 @@
         <li>點右下角 <span class="tap">📖 擷取小說</span>，等它翻頁抓完。</li>
         <li>自動跳回這裡、放上書架並打開閱讀。</li>
       </ol>
-      <p class="hint">手機只想用 Chrome？Chrome 手機版不能裝擴充功能，請改用「書籤」分頁的方法。</p>
+      <div class="step-head">找小說：爬整個版</div>
+      <ol class="steps">
+        <li>打開 EYNY 某個版面的文章列表頁，點右下角 <span class="tap">🔍 爬這個版</span>，選要爬幾頁（預設 10 頁）。</li>
+        <li>它會逐篇抓開頭摘要，大約每秒 1 篇，10 頁約 5～10 分鐘。爬的時候請停在那個分頁。</li>
+        <li>抓完自動跳回這裡的「🔍 爬文搜尋」，打關鍵字就能找。再爬一次只會抓新文章。</li>
+      </ol>
+      <p class="hint">手機只想用 Chrome？Chrome 手機版不能裝擴充功能，請改用「書籤」分頁的方法（書籤不支援爬文）。</p>
     </div>
 
     <div class="tabpane" id="pane-bm" role="tabpanel" hidden>
@@ -811,6 +818,88 @@
     </div>
     <p class="hint">點內文可顯示／隱藏工具列。翻頁模式點左右兩側或左右滑動翻頁。</p>
   </section>
+</div>
+
+<!-- ================= crawl search ================= -->
+<style>
+  #searchView{
+    position:fixed;inset:0;z-index:90;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;color:var(--text);
+    background:linear-gradient(180deg,var(--desk),var(--desk-2));
+  }
+  #searchView[hidden]{display:none}
+  .s-wrap{max-width:820px;margin:0 auto;padding:0 16px calc(40px + env(safe-area-inset-bottom,0px))}
+  .s-head{
+    position:sticky;top:0;z-index:2;padding:max(8px,env(safe-area-inset-top,0px)) 0 12px;
+    background:linear-gradient(180deg,var(--desk) 88%,rgba(0,0,0,0));
+  }
+  .s-bar{display:flex;align-items:center;gap:8px;min-height:52px}
+  .s-back{
+    background:none;border:0;color:var(--ink-2);font-size:15px;font-weight:700;
+    min-height:44px;min-width:44px;padding:8px 10px;border-radius:9px;
+  }
+  .s-back:hover{background:rgba(128,128,128,.14)}
+  .s-bar h2{font-family:var(--serif);font-size:20px;margin:0;color:var(--ink);flex:1;min-width:0}
+  .s-count{font-size:13px;color:var(--muted);white-space:nowrap}
+  .s-query{
+    width:100%;border:1.5px solid var(--line);border-radius:12px;background:var(--card);
+    color:var(--text);padding:12px 14px;font-size:16px;min-height:48px;
+  }
+  .s-query:focus{border-color:var(--gold);outline:none;box-shadow:0 0 0 3px rgba(185,143,69,.25)}
+  .s-filters{display:flex;gap:8px;margin-top:8px}
+  .s-filters select{
+    flex:1;min-width:0;border:1.5px solid var(--line);border-radius:10px;background:var(--card);
+    color:var(--text);padding:8px 10px;font-size:14px;min-height:44px;
+  }
+  .s-list{display:flex;flex-direction:column;gap:10px}
+  .s-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .s-title{
+    display:block;font-family:var(--serif);font-weight:700;font-size:16.5px;line-height:1.5;
+    color:var(--ink);text-decoration:none;word-break:break-word;
+  }
+  .s-title:hover{color:var(--seal)}
+  .s-meta{font-size:12.5px;color:var(--muted);margin-top:4px;line-height:1.6}
+  .s-meta .cat{color:var(--seal);font-weight:700}
+  .s-snip{margin:8px 0 0;font-size:14px;line-height:1.75;word-break:break-word}
+  .s-snip.muted{color:var(--muted)}
+  #searchView mark{background:rgba(185,143,69,.38);color:inherit;border-radius:3px;padding:0 1px}
+  .s-empty{text-align:center;color:var(--muted);padding:40px 10px;line-height:1.9;font-size:15px}
+  .s-empty b{color:var(--text)}
+  .s-more{text-align:center;margin-top:14px}
+  .s-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px}
+  .s-boards{font-size:12.5px;color:var(--muted);line-height:1.7;flex:1;min-width:200px}
+  #searchBadge{font-weight:400;color:var(--muted);margin-left:4px}
+  @media (prefers-color-scheme: dark){
+    .s-bar h2,.s-title{color:#efe9d4}
+    .s-back{color:#d8e2d4}
+  }
+</style>
+<div id="searchView" role="dialog" aria-modal="true" aria-labelledby="searchTitle" hidden>
+  <div class="s-wrap">
+    <div class="s-head">
+      <div class="s-bar">
+        <button class="s-back" id="sBack" type="button">‹ 書架</button>
+        <h2 id="searchTitle">爬文搜尋</h2>
+        <span class="s-count" id="sCount" aria-live="polite"></span>
+      </div>
+      <input class="s-query" id="sQuery" type="search" enterkeyhint="search" autocomplete="off"
+             placeholder="搜尋標題、摘要、作者（空白分隔多個關鍵字）" aria-label="搜尋關鍵字" />
+      <div class="s-filters">
+        <select id="sBoard" aria-label="版面"></select>
+        <select id="sSort" aria-label="排序">
+          <option value="new">最新發文</option>
+          <option value="replies">回覆最多</option>
+          <option value="crawled">最近爬到</option>
+        </select>
+      </div>
+    </div>
+    <div class="s-list" id="sList"></div>
+    <div class="s-more"><button class="btn ghost small" id="sMore" type="button" hidden>顯示更多</button></div>
+    <div class="s-foot">
+      <div class="s-boards" id="sBoards"></div>
+      <button class="btn ghost small" id="sClear" type="button">清除爬文資料</button>
+    </div>
+  </div>
 </div>
 
 <div id="toast" role="status"></div>
@@ -1582,6 +1671,14 @@ function importFromPayload(payload){
   if (payload.note) setTimeout(function(){ toast(payload.note); }, 700);
   return true;
 }
+/* anything the userscript or bookmarklet hands over: a book, or
+   crawl results for the search view (importCrawl, search script) */
+function importAnyPayload(payload){
+  if (!payload) return false;
+  if (payload.type === "eyny-reader-import") return importFromPayload(payload);
+  if (payload.type === "eyny-crawl") return importCrawl(payload);
+  return false;
+}
 $("importPasteBtn").addEventListener("click", function(){
   var raw = $("pasteText").value.trim();
   if (!raw){ setStatus("pasteStatus", "先貼上內容再匯入。", "err"); return; }
@@ -1589,7 +1686,7 @@ $("importPasteBtn").addEventListener("click", function(){
   if (raw.charAt(0) === "{"){
     try {
       var payload = JSON.parse(raw);
-      if (payload && payload.type === "eyny-reader-import" && importFromPayload(payload)){
+      if (importAnyPayload(payload)){
         $("pasteText").value = "";
         return;
       }
@@ -1631,7 +1728,7 @@ function importFromClipboard(statusId){
     if (trimmed.charAt(0) === "{"){
       try {
         var payload = JSON.parse(trimmed);
-        if (payload && payload.type === "eyny-reader-import" && importFromPayload(payload)){
+        if (importAnyPayload(payload)){
           $("clipImportBox").classList.remove("arrived");
           $("clipImportStatus").className = "status";
           $("pasteStatus").className = "status";
@@ -1661,20 +1758,20 @@ $("clipboardBtn").addEventListener("click", function(){
 var handledImports = {};
 function onUserscriptHello(version){
   var v = String(version || "").replace(/[^0-9.]/g, "");
-  setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。到 EYNY 文章頁點右下角「📖 擷取小說」就好。", "ok");
+  setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。文章頁點右下角「📖 擷取小說」，版面列表頁點「🔍 爬這個版」。", "ok");
 }
 window.addEventListener("message", function(e){
   if (e.origin !== location.origin) return;
   var d = e.data;
   if (!d || typeof d !== "object") return;
   if (d.type === "eyny-userscript-hello"){ onUserscriptHello(d.version); return; }
-  if (d.type !== "eyny-reader-import" || d.from !== "userscript") return;
+  if ((d.type !== "eyny-reader-import" && d.type !== "eyny-reader-crawl") || d.from !== "userscript") return;
   var p = d.payload;
-  if (!p || p.type !== "eyny-reader-import") return;
+  if (!p || (p.type !== "eyny-reader-import" && p.type !== "eyny-crawl")) return;
   var id = String(p.importId || "");
   function ack(){ window.postMessage({ type: "eyny-reader-import-ack", importId: id }, location.origin); }
   if (id && handledImports[id]){ ack(); return; }
-  if (importFromPayload(p)){
+  if (importAnyPayload(p)){
     if (id) handledImports[id] = true;
     ack();
   }
@@ -2691,6 +2788,273 @@ if (location.hash === "#import-paste"){
     catch(e){ $("clipImportBtn").focus(); }
   }, 60);
 }
+</script>
+
+<script>
+"use strict";
+/* ================= crawl search =================
+   Results of the userscript's 🔍 爬這個版 (payload type "eyny-crawl")
+   are merged into one index kept in IndexedDB: hundreds of snippets
+   would crowd the books out of localStorage. Entries are keyed by
+   thread id, so crawling a board again refreshes them instead of
+   adding duplicates. */
+var SEARCH_KEY = "searchIndex";
+var SEARCH_MAX = 6000;
+var SEARCH_PAGE = 150;
+var searchIndex = { entries: {}, boards: {} };
+var searchLoaded = null;
+var searchMemoryOnly = false;
+var searchShown = SEARCH_PAGE;
+
+function idbRun(mode, fn){
+  return new Promise(function(resolve, reject){
+    if (!window.indexedDB){ reject(new Error("no indexedDB")); return; }
+    var open = indexedDB.open("eynyReader", 1);
+    open.onupgradeneeded = function(){ open.result.createObjectStore("kv"); };
+    open.onerror = function(){ reject(open.error); };
+    open.onsuccess = function(){
+      var db = open.result, tx, req;
+      try { tx = db.transaction("kv", mode); req = fn(tx.objectStore("kv")); }
+      catch(e){ db.close(); reject(e); return; }
+      tx.oncomplete = function(){ db.close(); resolve(req ? req.result : undefined); };
+      tx.onerror = tx.onabort = function(){ db.close(); reject(tx.error); };
+    };
+  });
+}
+function loadSearchIndex(){
+  if (!searchLoaded){
+    searchLoaded = idbRun("readonly", function(s){ return s.get(SEARCH_KEY); })
+      .then(function(v){
+        if (v && v.entries) searchIndex = { entries: v.entries, boards: v.boards || {} };
+      })
+      .catch(function(){ searchMemoryOnly = true; });
+  }
+  return searchLoaded;
+}
+function saveSearchIndex(){
+  if (searchMemoryOnly) return Promise.resolve(false);
+  return idbRun("readwrite", function(s){ return s.put(searchIndex, SEARCH_KEY); })
+    .then(function(){ return true; })
+    .catch(function(){
+      toast("瀏覽器不讓這個網頁存資料，爬文結果只在這次開著時有效。");
+      return false;
+    });
+}
+function boardKeyOf(b){
+  if (!b) return "name:";
+  return b.fid ? "fid:" + b.fid : "name:" + String(b.name || "");
+}
+function searchCount(){ return Object.keys(searchIndex.entries).length; }
+function updateSearchBadge(){
+  var n = searchCount();
+  $("searchBadge").textContent = n ? String(n) : "";
+}
+
+/* called through importAnyPayload: from the userscript, or a pasted
+   or clipboard payload when the reader URL is not the default one */
+function importCrawl(payload){
+  if (!payload || !Array.isArray(payload.entries)) return false;
+  var valid = payload.entries.filter(function(e){
+    return e && /^\d+$/.test(String(e.tid)) && e.title && /^https?:\/\//i.test(String(e.url || ""));
+  });
+  if (!valid.length) return false;
+  var key = boardKeyOf(payload.board);
+  loadSearchIndex().then(function(){
+    var added = 0, now = Date.now();
+    valid.forEach(function(e){
+      var tid = String(e.tid);
+      if (!searchIndex.entries[tid]) added++;
+      searchIndex.entries[tid] = {
+        tid: tid,
+        title: String(e.title).slice(0, 200),
+        url: String(e.url),
+        author: String(e.author || "").slice(0, 60),
+        date: String(e.date || "").slice(0, 40),
+        replies: typeof e.replies === "number" ? e.replies : null,
+        views: typeof e.views === "number" ? e.views : null,
+        category: String(e.category || "").slice(0, 30),
+        board: String((payload.board && payload.board.name) || "").slice(0, 60),
+        boardKey: key,
+        snippet: String(e.snippet || "").slice(0, 400),
+        hidden: !!e.hidden,
+        crawledAt: now
+      };
+    });
+    if (payload.board){
+      searchIndex.boards[key] = {
+        name: String(payload.board.name || "未命名版面").slice(0, 60),
+        url: /^https?:\/\//i.test(String(payload.board.url || "")) ? String(payload.board.url) : "",
+        crawledAt: now
+      };
+    }
+    pruneSearchIndex();
+    return saveSearchIndex().then(function(){
+      updateSearchBadge();
+      openSearch();
+      toast("爬文完成：共 " + valid.length + " 篇，新的 " + added + " 篇。" + (payload.note ? payload.note : ""));
+    });
+  });
+  return true;
+}
+function pruneSearchIndex(){
+  var keys = Object.keys(searchIndex.entries);
+  if (keys.length <= SEARCH_MAX) return;
+  keys.sort(function(a, b){
+    return (searchIndex.entries[a].crawledAt || 0) - (searchIndex.entries[b].crawledAt || 0);
+  });
+  keys.slice(0, keys.length - SEARCH_MAX).forEach(function(k){ delete searchIndex.entries[k]; });
+}
+
+/* ---- rendering ---- */
+function searchTerms(){
+  return $("sQuery").value.toLowerCase().split(/\s+/).filter(Boolean).slice(0, 8);
+}
+function escRe(s){ return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+function highlight(text, terms){
+  text = String(text || "");
+  if (!terms.length) return esc(text);
+  var re = new RegExp("(" + terms.map(escRe).join("|") + ")", "gi");
+  return text.split(re).map(function(part, i){
+    return i % 2 ? "<mark>" + esc(part) + "</mark>" : esc(part);
+  }).join("");
+}
+/* about 100 characters, moved to the first match when it is further in */
+function snippetView(e, terms){
+  var s = e.snippet || "";
+  if (!s) return "";
+  var low = s.toLowerCase(), at = -1;
+  terms.forEach(function(t){
+    var i = low.indexOf(t);
+    if (i >= 0 && (at < 0 || i < at)) at = i;
+  });
+  var start = at > 60 ? at - 30 : 0;
+  return (start > 0 ? "…" : "") + s.slice(start, start + 100) + (start + 100 < s.length ? "…" : "");
+}
+function renderBoardOptions(){
+  var sel = $("sBoard"), cur = sel.value;
+  var keys = Object.keys(searchIndex.boards).sort(function(a, b){
+    return (searchIndex.boards[b].crawledAt || 0) - (searchIndex.boards[a].crawledAt || 0);
+  });
+  sel.innerHTML = '<option value="">全部版面</option>' + keys.map(function(k){
+    return '<option value="' + esc(k) + '">' + esc(searchIndex.boards[k].name) + "</option>";
+  }).join("");
+  sel.value = keys.indexOf(cur) >= 0 ? cur : "";
+}
+function renderSearch(){
+  var all = Object.keys(searchIndex.entries).map(function(k){ return searchIndex.entries[k]; });
+  var terms = searchTerms(), board = $("sBoard").value, sort = $("sSort").value;
+  var list = all.filter(function(e){
+    if (board && e.boardKey !== board) return false;
+    if (!terms.length) return true;
+    var hay = [e.title, e.snippet, e.author, e.category, e.board].join("\n").toLowerCase();
+    return terms.every(function(t){ return hay.indexOf(t) >= 0; });
+  });
+  list.sort(function(a, b){
+    if (sort === "replies") return (b.replies || 0) - (a.replies || 0) || Number(b.tid) - Number(a.tid);
+    if (sort === "crawled") return (b.crawledAt || 0) - (a.crawledAt || 0) || Number(b.tid) - Number(a.tid);
+    return Number(b.tid) - Number(a.tid);   /* thread ids grow with posting time */
+  });
+  var filtered = terms.length || board;
+  $("sCount").textContent = all.length ? (filtered ? "符合 " + list.length + " / " + all.length + " 篇" : "共 " + all.length + " 篇") : "";
+  if (!all.length){
+    $("sList").innerHTML = '<div class="s-empty"><b>還沒有爬文資料</b><br>裝好「擷取腳本」後，到 EYNY 版面的文章列表頁點右下角「🔍 爬這個版」，抓完會自動回到這裡。</div>';
+  } else if (!list.length){
+    $("sList").innerHTML = '<div class="s-empty">找不到符合的文章，換個關鍵字試試。</div>';
+  } else {
+    $("sList").innerHTML = list.slice(0, searchShown).map(function(e){
+      var snip = snippetView(e, terms), meta = [];
+      if (e.category) meta.push('<span class="cat">' + esc(e.category) + "</span>");
+      if (e.board && !board) meta.push(esc(e.board));
+      if (e.author) meta.push(highlight(e.author, terms));
+      if (e.date) meta.push(esc(e.date));
+      if (e.replies != null) meta.push("回覆 " + e.replies);
+      if (e.views != null) meta.push("觀看 " + e.views);
+      return '<article class="s-item">' +
+        '<a class="s-title" href="' + esc(e.url) + '" target="_blank" rel="noopener">' + highlight(e.title, terms) + "</a>" +
+        '<div class="s-meta">' + meta.join("・") + "</div>" +
+        (snip ? '<p class="s-snip">' + highlight(snip, terms) + "</p>"
+              : '<p class="s-snip muted">' + (e.hidden ? "（要登入或回覆才看得到內容）" : "（沒抓到摘要）") + "</p>") +
+        "</article>";
+    }).join("");
+  }
+  var rest = list.length - searchShown;
+  $("sMore").hidden = rest <= 0;
+  $("sMore").textContent = "顯示更多（還有 " + Math.max(rest, 0) + " 篇）";
+  var boards = Object.keys(searchIndex.boards).map(function(k){
+    var b = searchIndex.boards[k];
+    return esc(b.name) + "（" + fmtDate(b.crawledAt) + " 爬）";
+  });
+  $("sBoards").innerHTML = boards.length ? "已爬：" + boards.join("、") : "";
+  $("sClear").hidden = !all.length;
+}
+
+/* ---- open / close: a history entry, so the phone's back gesture
+   returns to the shelf instead of leaving the reader ---- */
+function showSearch(){
+  var v = $("searchView");
+  if (v.hidden){
+    v.hidden = false;
+    $("homeView").inert = true;
+    document.body.style.overflow = "hidden";
+    searchShown = SEARCH_PAGE;
+  }
+  loadSearchIndex().then(function(){ renderBoardOptions(); renderSearch(); });
+}
+function hideSearch(){
+  var v = $("searchView");
+  if (v.hidden) return;
+  v.hidden = true;
+  $("homeView").inert = false;
+  document.body.style.overflow = "";
+  updateSearchBadge();
+  focusQuietly($("openSearchBtn"));
+}
+function openSearch(){
+  if (location.hash !== "#search") history.pushState({ view: "search" }, "", "#search");
+  showSearch();
+}
+function closeSearch(){
+  if (history.state && history.state.view === "search"){ history.back(); return; }
+  hideSearch();
+  if (location.hash === "#search") history.replaceState(null, "", location.pathname + location.search);
+}
+window.addEventListener("popstate", function(){
+  if (location.hash === "#search") showSearch(); else hideSearch();
+});
+document.addEventListener("keydown", function(e){
+  if (e.key !== "Escape" || $("searchView").hidden) return;
+  if ($("readerView").classList.contains("open") || $("modalBack").classList.contains("show")) return;
+  closeSearch();
+});
+
+var searchTimer = null;
+function rerenderSearch(){ searchShown = SEARCH_PAGE; renderSearch(); }
+$("sQuery").addEventListener("input", function(){
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(rerenderSearch, 120);
+});
+$("sBoard").addEventListener("change", rerenderSearch);
+$("sSort").addEventListener("change", rerenderSearch);
+$("sMore").addEventListener("click", function(){ searchShown += SEARCH_PAGE; renderSearch(); });
+$("sBack").addEventListener("click", closeSearch);
+$("openSearchBtn").addEventListener("click", function(){
+  openSearch();
+  focusQuietly($("sQuery"));
+});
+$("sClear").addEventListener("click", function(){
+  confirmModal("清除爬文資料？", "所有爬到的文章摘要會從這個瀏覽器刪除，書架不受影響。", "清除")
+    .then(function(yes){
+      if (!yes) return;
+      searchIndex = { entries: {}, boards: {} };
+      saveSearchIndex().then(function(){
+        renderBoardOptions(); renderSearch(); updateSearchBadge();
+        toast("已清除爬文資料");
+      });
+    });
+});
+
+loadSearchIndex().then(updateSearchBadge);
+if (location.hash === "#search") showSearch();
 </script>
 </body>
 </html>
