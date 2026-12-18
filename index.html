@@ -897,6 +897,8 @@
   .s-range:empty{display:none}
   .s-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;margin-top:22px}
   .s-boards{font-size:12.5px;color:var(--muted);line-height:1.7;flex:1;min-width:200px}
+  .s-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+  .s-tools [hidden]{display:none}
   #searchBadge{font-weight:400;color:var(--muted);margin-left:4px}
   /* detail */
   .d-tools{display:flex;gap:8px;align-items:center}
@@ -948,7 +950,13 @@
     <p class="s-range" id="sRange"></p>
     <div class="s-foot">
       <div class="s-boards" id="sBoards"></div>
-      <button class="btn ghost small" id="sClear" type="button">清除爬文資料</button>
+      <div class="s-tools">
+        <button class="btn ghost small" id="sExportCsv" type="button">匯出列表 CSV</button>
+        <button class="btn ghost small" id="sBackup" type="button">備份爬文</button>
+        <button class="btn ghost small" id="sRestore" type="button">匯入備份</button>
+        <button class="btn ghost small" id="sClear" type="button">清除爬文資料</button>
+      </div>
+      <input type="file" id="sRestoreFile" accept="application/json,.json" hidden />
     </div>
   </div>
 </div>
@@ -2782,6 +2790,9 @@ $("importFile").addEventListener("change", function(e){
   if (!file) return;
   file.text().then(function(text){
     var data = JSON.parse(text);
+    /* a crawl-search backup picked here: hand it to the search import */
+    if (data && data.type === "search-backup" && typeof importSearchBackup === "function" &&
+        importSearchBackup(data)) return;
     var incoming = Array.isArray(data) ? data : data.books;
     if (!Array.isArray(incoming)) throw new Error("bad format");
     var added = 0, updated = 0;
@@ -3209,7 +3220,8 @@ function starHtml(tid){
   return '<button class="s-star" type="button" data-fav="' + esc(tid) + '" aria-pressed="' + on +
     '" aria-label="' + (on ? "移出我的最愛" : "加入我的最愛") + '">' + (on ? "★" : "☆") + "</button>";
 }
-function renderSearch(){
+/* the current query, board, favourite filter and sort, across all pages */
+function searchResults(){
   var f = uiFilters();
   var all = Object.keys(searchIndex.entries).map(function(k){ return searchIndex.entries[k]; });
   var terms = searchTerms();
@@ -3227,6 +3239,10 @@ function renderSearch(){
     if (f.s === "faved") return (searchFavs[b.tid] || 0) - (searchFavs[a.tid] || 0) || byTid;
     return byTid;
   });
+  return { f: f, all: all, terms: terms, list: list };
+}
+function renderSearch(){
+  var res = searchResults(), f = res.f, all = res.all, terms = res.terms, list = res.list;
   var pages = Math.max(1, Math.ceil(list.length / SEARCH_PAGE));
   if (searchPage > pages || searchPage < 1){
     searchPage = Math.min(Math.max(1, searchPage), pages);
@@ -3237,7 +3253,7 @@ function renderSearch(){
   var filtered = terms.length || f.b || f.f;
   $("sCount").textContent = all.length ? (filtered ? "符合 " + list.length + " / " + all.length + " 篇" : "共 " + all.length + " 篇") : "";
   if (!all.length){
-    $("sList").innerHTML = '<div class="s-empty"><b>還沒有爬文資料</b><br>裝好「擷取腳本」後，到 EYNY 版面的文章列表頁點右下角「🔍 爬這個版」，抓完會自動回到這裡。</div>';
+    $("sList").innerHTML = '<div class="s-empty"><b>還沒有爬文資料</b><br>裝好「擷取腳本」後，到 EYNY 版面的文章列表頁點右下角「🔍 爬這個版」，抓完會自動回到這裡。<br>在別台裝置備份過的話，按下面的「匯入備份」就能搬過來。</div>';
   } else if (!list.length){
     $("sList").innerHTML = '<div class="s-empty">' + (f.f && !favCount()
       ? "還沒有收藏的文章。點文章右上角的 ☆ 就能加入我的最愛。"
@@ -3262,7 +3278,9 @@ function renderSearch(){
     return esc(b.name) + "（" + fmtDate(b.crawledAt) + " 爬）";
   });
   $("sBoards").innerHTML = boards.length ? "已爬：" + boards.join("、") : "";
-  $("sClear").hidden = !all.length;
+  $("sClear").hidden = $("sBackup").hidden = !all.length;
+  $("sExportCsv").hidden = !list.length;
+  $("sExportCsv").textContent = "匯出列表 CSV（" + list.length + " 篇）";
 }
 
 function renderPager(total, pages, start){
@@ -3358,6 +3376,118 @@ function toggleFav(tid){
   toast(on ? "已加入我的最愛" : "已移出我的最愛");
 }
 
+/* ---- export: a CSV of the current list for spreadsheets, and a JSON
+   backup of everything (with favourites) that 匯入備份 merges back ---- */
+function downloadFile(text, name, type){
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: type }));
+  a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+function ymd(ts){
+  var d = new Date(ts);
+  return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+}
+function csvCell(v){
+  var s = v == null ? "" : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;   /* forum text must not run as a spreadsheet formula */
+  return '"' + s.replace(/"/g, '""') + '"';
+}
+function exportCsv(){
+  var list = searchResults().list;
+  if (!list.length){ toast("目前的列表是空的。"); return; }
+  var head = ["標題", "作者", "版面", "分類", "發文日期", "回覆", "觀看", "我的最愛",
+              "簡介", "試讀章節", "試讀", "開頭全文", "網址", "爬取日期"];
+  var rows = list.map(function(e){
+    var d = derive(e);
+    return [e.title, e.author, e.board, e.category, e.date, e.replies, e.views, searchFavs[e.tid] ? "★" : "",
+            d.syn || "", d.chap ? d.chapTitle : "", d.chap || "",
+            d.lines.length ? d.lines.join("\n") : emptyReason(e), e.url, e.crawledAt ? ymd(e.crawledAt) : ""]
+      .map(csvCell).join(",");
+  });
+  /* the BOM makes Excel read the file as UTF-8 */
+  downloadFile("﻿" + [head.map(csvCell).join(",")].concat(rows).join("\r\n"),
+    "eyny-search-" + ymd(Date.now()) + ".csv", "text/csv;charset=utf-8");
+  toast("已匯出 " + list.length + " 篇（目前的搜尋結果）。");
+}
+function exportBackup(){
+  var n = Object.keys(searchIndex.entries).length;
+  if (!n){ toast("還沒有爬文資料可以備份。"); return; }
+  var favs = {};
+  Object.keys(searchFavs).forEach(function(k){ if (searchIndex.entries[k]) favs[k] = searchFavs[k]; });
+  downloadFile(JSON.stringify({ app: "eyny-reader", type: "search-backup", version: 1, exportedAt: Date.now(),
+                                index: searchIndex, favs: favs }),
+    "eyny-search-backup-" + ymd(Date.now()) + ".json", "application/json");
+  toast("已備份 " + n + " 篇爬文。換裝置時在爬文搜尋按「匯入備份」還原。");
+}
+function isHttp(u){ return /^https?:\/\//i.test(String(u || "")); }
+function cleanBackupEntry(e, tid){
+  var text = typeof e.text === "string" ? e.text : typeof e.snippet === "string" ? e.snippet : "";
+  return {
+    tid: tid,
+    title: String(e.title).slice(0, 200),
+    url: String(e.url),
+    author: String(e.author || "").slice(0, 60),
+    date: String(e.date || "").slice(0, 40),
+    replies: typeof e.replies === "number" ? e.replies : null,
+    views: typeof e.views === "number" ? e.views : null,
+    category: String(e.category || "").slice(0, 30),
+    board: String(e.board || "").slice(0, 60),
+    boardKey: String(e.boardKey || "name:").slice(0, 80),
+    text: text.slice(0, 4000),
+    hidden: !!e.hidden,
+    v: e.v === 2 ? 2 : e.v === 1 || text ? 1 : 0,
+    crawledAt: Number(e.crawledAt) || 0
+  };
+}
+/* merge a backup: new threads are added, a thread crawled more recently
+   in the backup replaces the one here, favourites are unioned. Called
+   from 匯入備份 here and on the shelf. */
+function importSearchBackup(data){
+  if (!data || data.type !== "search-backup" || !data.index || !data.index.entries ||
+      typeof data.index.entries !== "object") return false;
+  loadSearchIndex().then(function(){
+    var src = data.index.entries, added = 0, updated = 0, favAdded = 0;
+    Object.keys(src).forEach(function(k){
+      var e = src[k];
+      if (!e || typeof e !== "object") return;
+      var tid = String(e.tid || k);
+      if (!/^\d+$/.test(tid) || !e.title || !isHttp(e.url)) return;
+      var next = cleanBackupEntry(e, tid), prev = searchIndex.entries[tid];
+      if (!prev){ searchIndex.entries[tid] = next; added++; return; }
+      if (next.crawledAt <= (prev.crawledAt || 0)) return;
+      if (!next.v && prev.v){ next.text = prev.text; next.hidden = prev.hidden; next.v = prev.v; }
+      searchIndex.entries[tid] = next; updated++;
+    });
+    var boards = data.index.boards && typeof data.index.boards === "object" ? data.index.boards : {};
+    Object.keys(boards).forEach(function(k){
+      var b = boards[k], key = String(k).slice(0, 80), prev = searchIndex.boards[key];
+      if (!b || typeof b !== "object") return;
+      if (prev && (prev.crawledAt || 0) >= (Number(b.crawledAt) || 0)) return;
+      searchIndex.boards[key] = {
+        name: String(b.name || "未命名版面").slice(0, 60),
+        url: isHttp(b.url) ? String(b.url) : "",
+        crawledAt: Number(b.crawledAt) || 0
+      };
+    });
+    var favs = data.favs && typeof data.favs === "object" ? data.favs : {};
+    Object.keys(favs).forEach(function(k){
+      if (searchFavs[k] || !searchIndex.entries[k]) return;
+      searchFavs[k] = Number(favs[k]) || Date.now();
+      favAdded++;
+    });
+    pruneSearchIndex();
+    return Promise.all([saveSearchIndex(), saveSearchFavs()]).then(function(){
+      openSearch(readRoute() || {});
+      if (!added && !updated && !favAdded){ toast("備份裡的文章這裡都有了，不用更新。"); return; }
+      toast("匯入完成：新增 " + added + " 篇，更新 " + updated + " 篇" +
+        (favAdded ? "，我的最愛加了 " + favAdded + " 篇" : "") + "。");
+    });
+  });
+  return true;
+}
+
 /* ---- open / close: history entries, so the phone's back gesture
    steps detail → list → shelf instead of leaving the reader ---- */
 function showSearchView(){
@@ -3422,6 +3552,20 @@ $("sList").addEventListener("click", function(ev){
 $("openSearchBtn").addEventListener("click", function(){
   openSearch();
   focusQuietly($("sQuery"));
+});
+$("sExportCsv").addEventListener("click", exportCsv);
+$("sBackup").addEventListener("click", exportBackup);
+$("sRestore").addEventListener("click", function(){ $("sRestoreFile").click(); });
+$("sRestoreFile").addEventListener("change", function(ev){
+  var file = ev.target.files[0];
+  ev.target.value = "";
+  if (!file) return;
+  var bad = "讀不懂這個檔案，請選「備份爬文」存下來的檔案。";
+  file.text().then(function(text){
+    var data = JSON.parse(text);
+    if (importSearchBackup(data)) return;
+    toast(data && (Array.isArray(data) || data.books) ? "這是書架的備份，請回書架按「匯入備份」。" : bad);
+  }).catch(function(){ toast(bad); });
 });
 $("sClear").addEventListener("click", function(){
   var n = favCount();
