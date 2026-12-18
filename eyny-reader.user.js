@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         EYNY 小說擷取
 // @namespace    https://ref45638.github.io/eyny-reader/
-// @version      1.2.0
-// @description  EYNY 文章頁加「擷取小說」按鈕，自動翻頁抓樓主正文送上閱讀器書架；版面列表頁加「爬這個版」，抓各篇開頭（簡介、第一章）到閱讀器的爬文搜尋。
+// @version      1.3.0
+// @description  EYNY 文章頁加「擷取小說」按鈕，自動翻頁抓樓主正文送上閱讀器書架；版面列表頁加「爬這個版」，抓各篇開頭（簡介、第一章）或只抓標題到閱讀器的爬文搜尋，被登出會自動停下，沒抓到的可在閱讀器「重新擷取」。
 // @match        *://*.eyny.com/*
 // @match        https://ref45638.github.io/eyny-reader/*
 // @grant        GM.getValue
@@ -30,10 +30,13 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.2.0";
+  var VERSION = "1.3.0";
   var DEFAULT_READER_URL = "https://ref45638.github.io/eyny-reader/";
   var KEY_PENDING = "pendingImport";   /* a book for the shelf */
-  var KEY_CRAWL = "pendingCrawl";      /* crawl results for the search view */
+  var KEY_CRAWL = "pendingCrawl";      /* crawl and 重新擷取 results for the search view */
+  var KEY_RECRAWL = "pendingRecrawl";  /* threads the reader asked to fetch again */
+  var RECRAWL_MAX = 300;
+  var HIDDEN_RUN_MAX = 6;              /* this many hidden threads in a row reads as a logout */
   var KEY_KNOWN = "knownTids";         /* threads the reader already has, so re-crawls skip them */
   var KEY_READER = "readerUrl";
   var CRAWL_DELAY = 1000;              /* ms between requests: about one page a second */
@@ -76,12 +79,35 @@
        the thread ids it already holds; crawls skip those */
     window.addEventListener("message", function (e) {
       var d = e.data;
-      if (e.origin !== location.origin || !d || d.type !== "eyny-reader-known" || !Array.isArray(d.tids)) return;
-      gmSet(KEY_KNOWN, JSON.stringify(d.tids.filter(function (t) { return /^\d+$/.test(String(t)); })));
+      if (e.origin !== location.origin || !d) return;
+      if (d.type === "eyny-reader-known" && Array.isArray(d.tids)) {
+        gmSet(KEY_KNOWN, JSON.stringify(d.tids.filter(function (t) { return /^\d+$/.test(String(t)); })));
+      } else if (d.type === "eyny-reader-recrawl" && d.job && typeof d.job === "object") {
+        queueRecrawl(d.job, post);
+      }
     });
     post({ type: "eyny-userscript-hello", version: VERSION });
     deliver(KEY_PENDING, "eyny-reader-import");
     deliver(KEY_CRAWL, "eyny-reader-crawl");
+  }
+  /* 重新擷取 on the reader: keep the list in script storage and open
+     EYNY, where this script fetches the threads with the user's login
+     (recrawl) and brings the results back */
+  function queueRecrawl(src, post) {
+    var jobId = String(src.jobId || Date.now()).slice(0, 20);
+    var items = (Array.isArray(src.items) ? src.items : []).filter(function (it) {
+      return it && /^\d+$/.test(String(it.tid)) && isEynyUrl(it.url);
+    }).slice(0, RECRAWL_MAX).map(function (it) {
+      return { tid: String(it.tid), url: String(it.url), title: String(it.title || "").slice(0, 200) };
+    });
+    if (!items.length) { post({ type: "eyny-userscript-recrawl-ack", jobId: jobId, error: "清單是空的" }); return; }
+    var back = typeof src.back === "string" && /^#search(\?|$)/.test(src.back) ? src.back.slice(0, 500) : "";
+    gmSet(KEY_RECRAWL, JSON.stringify({ jobId: jobId, back: back, items: items, createdAt: Date.now() })).then(function () {
+      post({ type: "eyny-userscript-recrawl-ack", jobId: jobId });
+      setTimeout(function () { location.assign(items[0].url); }, 400);
+    }, function () {
+      post({ type: "eyny-userscript-recrawl-ack", jobId: jobId, error: "腳本儲存空間不能用" });
+    });
   }
   function deliver(key, type) {
     function post(msg) { window.postMessage(msg, location.origin); }
@@ -120,6 +146,13 @@
     } else if (isListPage(document)) {
       addFloatingButton("🔍 爬這個版", crawl);
     }
+    /* a 重新擷取 queued on the reader runs on the next EYNY page */
+    gmGet(KEY_RECRAWL, "").then(function (raw) {
+      var job = null;
+      try { job = raw ? JSON.parse(raw) : null; } catch (e) { job = null; }
+      if (job && Array.isArray(job.items) && job.items.length) recrawl(job);
+      else if (raw) gmDelete(KEY_RECRAWL);
+    });
   }
   function addFloatingButton(label, action) {
     var b = document.createElement("button");
@@ -154,8 +187,12 @@
   }
 
   /* ---------- overlay ---------- */
-  var overlay, statusEl, actionBtn, cancelled;
+  var overlay, statusEl, btnRow, cancelled;
+  var BTN_CSS = "margin:18px 4px 0;border:1.5px solid #c9b98f;background:none;color:#5c5344;" +
+    "border-radius:10px;padding:10px 18px;font-size:14.5px;min-height:44px;cursor:pointer";
+  var BTN_MAIN = ";background:#b3402a;border-color:#b3402a;color:#fdf3ec;font-weight:700";
   function openOverlay(titleText) {
+    closeOverlay();
     overlay = document.createElement("div");
     overlay.style.cssText =
       "position:fixed;inset:0;z-index:2147483647;background:rgba(16,29,27,.72);" +
@@ -169,21 +206,41 @@
     head.textContent = titleText || "擷取小說中";
     statusEl = document.createElement("div");
     statusEl.style.cssText = "font-size:14.5px;line-height:1.8;color:#5c5344;white-space:pre-line";
-    actionBtn = document.createElement("button");
-    actionBtn.type = "button";
-    actionBtn.style.cssText =
-      "margin-top:18px;border:1.5px solid #c9b98f;background:none;color:#5c5344;" +
-      "border-radius:10px;padding:10px 22px;font-size:14.5px;min-height:44px;cursor:pointer";
+    btnRow = document.createElement("div");
     card.appendChild(head);
     card.appendChild(statusEl);
-    card.appendChild(actionBtn);
+    card.appendChild(btnRow);
     overlay.appendChild(card);
     document.body.appendChild(overlay);
     cancelled = false;
-    setAction("取消", function () { cancelled = true; setStatus("取消中…"); });
+    cancelButton("取消");
   }
   function setStatus(s) { statusEl.textContent = s; }
-  function setAction(label, fn) { actionBtn.textContent = label; actionBtn.onclick = fn; }
+  function setButtons(list) {
+    btnRow.textContent = "";
+    list.forEach(function (b) {
+      var el = document.createElement("button");
+      el.type = "button";
+      el.textContent = b.label;
+      el.style.cssText = BTN_CSS + (b.main ? BTN_MAIN : "");
+      el.onclick = b.fn;
+      btnRow.appendChild(el);
+    });
+  }
+  function setAction(label, fn) { setButtons([{ label: label, fn: fn }]); }
+  function cancelButton(label) {
+    setAction(label, function () { cancelled = true; setStatus("停止中…"); });
+  }
+  /* a question in the overlay; resolves with the index of the tapped
+     button (the first one is the suggested choice) */
+  function ask(text, labels) {
+    return new Promise(function (resolve) {
+      setStatus(text);
+      setButtons(labels.map(function (label, i) {
+        return { label: label, main: i === 0, fn: function () { resolve(i); } };
+      }));
+    });
+  }
   function closeOverlay() { if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay); }
   function fail(msg) { setStatus(msg); setAction("關閉", closeOverlay); }
 
@@ -409,12 +466,58 @@
     var m = String((err && err.message) || "").match(/HTTP (403|429|503)/);
     return m ? m[1] : "";
   }
+  /* true logged in, false a guest, null cannot tell. Discuz writes the
+     member id (discuz_uid, 0 for guests) into every page. */
+  function loginState(doc) {
+    var s = doc.querySelectorAll("script:not([src])"), i, m;
+    for (i = 0; i < s.length; i++) {
+      m = (s[i].textContent || "").match(/discuz_uid\s*=\s*['"]?(\d+)/);
+      if (m) return m[1] !== "0";
+    }
+    if (doc.querySelector("a[href*='action=logout']")) return true;
+    if (doc.getElementById("lsform") || doc.querySelector("a[href*='mod=logging'][href*='action=login']")) return false;
+    return null;
+  }
+  var LOGGED_OUT_MSG = "EYNY 回的是沒登入的頁面（可能被登出了），先停下來。重新登入後，到閱讀器按「重新擷取」補抓。";
+  var HIDDEN_RUN_MSG = "連續 " + HIDDEN_RUN_MAX + " 篇都看不到內容，可能被登出了，先停下來。重新登入後，到閱讀器按「重新擷取」補抓。";
+  /* a fetched thread: its opening, or loggedOut when EYNY served it to a
+     guest although the run started logged in. reply: logged in, yet
+     the post shows only to those who reply (retrying will not help). */
+  function readThread(doc, startState) {
+    var state = loginState(doc);
+    if (state === false && startState !== false) return { loggedOut: true };
+    var c = openingOf(doc);
+    c.reply = c.hidden && state === true;
+    return c;
+  }
+  function isEynyUrl(u) {
+    try {
+      var x = new URL(String(u || ""));
+      return /^https?:$/.test(x.protocol) && /(^|\.)eyny\.com$/i.test(x.hostname);
+    } catch (e) { return false; }
+  }
+  /* EYNY answers on several hosts (www, www52…); a request to another
+     host than this page's is blocked, so fetch on this one */
+  function sameHost(u) {
+    var x = new URL(u, location.href);
+    if (/(^|\.)eyny\.com$/i.test(x.hostname)) { x.protocol = location.protocol; x.host = location.host; }
+    return x.href;
+  }
 
   async function crawl() {
-    var input = prompt("要爬幾頁列表？（1～50 頁。每頁約 30～50 篇，大約每秒抓 1 篇）", "10");
+    var input = prompt("要爬幾頁列表？（1～50 頁。每頁約 30～50 篇）", "10");
     if (input == null) return;
     var maxPages = Math.max(1, Math.min(50, parseInt(input, 10) || 10));
     openOverlay("爬文中");
+    var startState = loginState(document);
+    if (startState === false &&
+        await ask("你現在沒有登入 EYNY，很多文章會看不到內容。\n建議先登入再爬。", ["先去登入", "仍然繼續"]) === 0) {
+      closeOverlay();
+      return;
+    }
+    var titlesOnly = await ask("要抓每篇的開頭（簡介、第一章）嗎？\n標題＋開頭：大約每秒 1 篇。\n只抓標題：幾秒就好，之後可以在閱讀器按「重新擷取」補內容。",
+      ["標題＋開頭", "只抓標題"]) === 1;
+    cancelButton("取消");
     var known = {};
     try {
       JSON.parse(await gmGet(KEY_KNOWN, "[]")).forEach(function (t) { known[t] = 1; });
@@ -449,10 +552,12 @@
       return;
     }
 
-    /* 2. the opening of each thread the reader does not have yet */
-    var got = {};
-    var todo = items.filter(function (it) { return !known[it.tid]; });
-    var cached = items.length - todo.length, failed = 0, started = Date.now();
+    /* 2. the opening of each thread the reader does not have yet. A
+       logout (or a run of hidden threads) stops here: what is left goes
+       to the reader as titles marked with why, for 重新擷取 later. */
+    var got = {}, errs = {}, restErr = titlesOnly ? "titles" : "stopped", hiddenRun = 0;
+    var todo = titlesOnly ? [] : items.filter(function (it) { return !known[it.tid]; });
+    var cached = titlesOnly ? 0 : items.length - todo.length, failed = 0, started = Date.now();
     for (var i = 0; i < todo.length && !cancelled && !stop; i++) {
       var left = todo.length - i;
       var per = i ? (Date.now() - started) / i : CRAWL_DELAY + 500;
@@ -462,33 +567,89 @@
       try {
         var tdoc = await fetchDoc(todo[i].url);
         if (isChallenge(tdoc)) { stop = "EYNY 要求驗證，先停下來。"; break; }
-        got[todo[i].tid] = openingOf(tdoc);
+        var r = readThread(tdoc, startState);
+        if (r.loggedOut) { stop = LOGGED_OUT_MSG; restErr = errs[todo[i].tid] = "logout"; break; }
+        got[todo[i].tid] = r;
+        hiddenRun = r.hidden && !r.reply ? hiddenRun + 1 : 0;
+        if (hiddenRun >= HIDDEN_RUN_MAX) { stop = HIDDEN_RUN_MSG; restErr = "logout"; break; }
       } catch (err) {
         if (refusal(err)) { stop = "EYNY 拒絕了請求（HTTP " + refusal(err) + "），先停下來。"; break; }
+        errs[todo[i].tid] = "fetch";
         failed++;
       }
       if (i < todo.length - 1) await sleep(CRAWL_DELAY);
     }
 
     /* threads the reader already holds go without text ("known"):
-       it keeps what it has and only refreshes titles and counts */
+       it keeps what it has and only refreshes titles and counts.
+       err says why a thread has no opening: logout, fetch, titles, stopped */
     var entries = items.map(function (it) {
       var c = got[it.tid], e = {
         tid: it.tid, title: it.title, url: it.url, author: it.author, date: it.date,
         replies: it.replies, views: it.views, category: it.category
       };
-      if (c) { e.text = c.text; e.hidden = c.hidden; }
+      if (c) { e.text = c.text; e.hidden = c.hidden; if (c.reply) e.reply = true; }
       else if (known[it.tid]) e.known = true;
+      else e.err = errs[it.tid] || restErr;
       return e;
     });
     var notes = [];
     if (stop) notes.push(stop);
     else if (cancelled) notes.push("已停止，先存抓到的部分。");
-    if (failed) notes.push(failed + " 篇沒抓到內容，下次爬會再試。");
+    if (failed) notes.push(failed + " 篇網路錯誤沒抓到。");
     await handOff({
       type: "eyny-crawl", version: 2, importId: Date.now(),
       board: board, entries: entries, note: notes.join("")
     }, KEY_CRAWL, "爬文完成（共 " + entries.length + " 篇），正在送到閱讀器…");
+  }
+
+  /* =================== 重新擷取 (queued on the reader) ===================
+     Fetches the opening of each listed thread again, at the crawl's
+     pace, and stops on a logout, a refusal or a challenge. Threads it
+     never reached are left out, so the reader keeps them as they were. */
+  async function recrawl(job) {
+    var items = job.items.filter(function (it) {
+      return it && /^\d+$/.test(String(it.tid)) && isEynyUrl(it.url);
+    }).slice(0, RECRAWL_MAX);
+    if (!items.length) { gmDelete(KEY_RECRAWL); return; }
+    openOverlay("重新擷取");
+    var startState = loginState(document), c;
+    if (startState === false) {
+      c = await ask("要重新擷取 " + items.length + " 篇，但你現在沒有登入 EYNY。\n先登入的話，登入完回到 EYNY 任何一頁，這個視窗會再出現。",
+        ["先去登入", "仍然繼續", "取消重新擷取"]);
+      if (c === 0) { closeOverlay(); return; }
+      if (c === 2) { await gmDelete(KEY_RECRAWL); closeOverlay(); return; }
+    } else if (Date.now() - (Number(job.createdAt) || 0) > 30 * 60 * 1000) {
+      c = await ask("之前在閱讀器排了 " + items.length + " 篇要重新擷取，要現在抓嗎？", ["開始", "取消重新擷取"]);
+      if (c !== 0) { await gmDelete(KEY_RECRAWL); closeOverlay(); return; }
+    }
+    cancelButton("停止");
+    var results = [], stop = "", hiddenRun = 0, ok = 0, started = Date.now();
+    for (var i = 0; i < items.length && !cancelled; i++) {
+      var it = items[i], per = i ? (Date.now() - started) / i : CRAWL_DELAY + 500;
+      setStatus("重新擷取 " + (i + 1) + " / " + items.length + "（已補到 " + ok + " 篇）\n" +
+        it.title + "\n約剩 " + Math.max(1, Math.round((items.length - i) * per / 60000)) + " 分鐘，請停在這個分頁");
+      try {
+        var tdoc = await fetchDoc(sameHost(it.url));
+        if (isChallenge(tdoc)) { stop = "EYNY 要求驗證，先停下來。"; break; }
+        var r = readThread(tdoc, startState);
+        if (r.loggedOut) { stop = LOGGED_OUT_MSG; results.push({ tid: it.tid, err: "logout" }); break; }
+        results.push({ tid: it.tid, text: r.text, hidden: r.hidden, reply: r.reply });
+        if (r.text) ok++;
+        hiddenRun = r.hidden && !r.reply ? hiddenRun + 1 : 0;
+        if (hiddenRun >= HIDDEN_RUN_MAX) { stop = HIDDEN_RUN_MSG; break; }
+      } catch (err) {
+        if (refusal(err)) { stop = "EYNY 拒絕了請求（HTTP " + refusal(err) + "），先停下來。"; break; }
+        results.push({ tid: it.tid, err: "fetch" });
+      }
+      if (i < items.length - 1) await sleep(CRAWL_DELAY);
+    }
+    await gmDelete(KEY_RECRAWL);
+    var note = stop || (cancelled ? "已停止，還沒抓的維持原樣。" : "");
+    await handOff({
+      type: "eyny-recrawl", version: 1, importId: Date.now(),
+      back: typeof job.back === "string" ? job.back : "", results: results, note: note
+    }, KEY_CRAWL, "重新擷取完成（補到 " + ok + " 篇），正在送回閱讀器…");
   }
 
   /* ---------- hand-off to the reader ---------- */
@@ -529,8 +690,8 @@
     setStatus("擷取完成，正在複製並前往閱讀器…");
     copyText(text).then(go).catch(function () {
       /* clipboard writes need a fresh tap after the long extraction */
-      var count = (payload.posts || payload.entries || []).length;
-      setStatus("完成（共 " + count + (payload.entries ? " 篇" : " 樓") + "）。\n按下面按鈕複製資料並前往閱讀器。");
+      var count = (payload.posts || payload.entries || payload.results || []).length;
+      setStatus("完成（共 " + count + (payload.posts ? " 樓" : " 篇") + "）。\n按下面按鈕複製資料並前往閱讀器。");
       setAction("複製並前往閱讀器", function () {
         copyText(text).then(go).catch(function () {
           fail("瀏覽器擋下了自動複製。請長按下面文字框全選複製，再到閱讀器「貼文字」分頁貼上匯入。");

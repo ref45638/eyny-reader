@@ -899,6 +899,22 @@
   .s-boards{font-size:12.5px;color:var(--muted);line-height:1.7;flex:1;min-width:200px}
   .s-tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   .s-tools [hidden]{display:none}
+  .s-meta .s-err{
+    display:inline-block;background:var(--seal);color:#fdf3ec;font-size:11px;font-weight:700;
+    letter-spacing:.04em;border-radius:5px;padding:0 6px;line-height:1.7;vertical-align:1px;
+  }
+  .s-meta .s-tag{
+    display:inline-block;border:1px solid currentColor;font-size:11px;font-weight:700;
+    border-radius:5px;padding:0 5px;line-height:1.6;vertical-align:1px;
+  }
+  .s-notice{
+    display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:var(--card);
+    border:1.5px dashed var(--seal);border-radius:12px;padding:10px 12px;margin-bottom:10px;
+    font-size:14px;line-height:1.6;
+  }
+  .s-notice[hidden]{display:none}
+  .s-notice p{margin:0;flex:1 1 14em}
+  .d-retry p{margin:0 0 10px;font-size:14.5px;line-height:1.8}
   #searchBadge{font-weight:400;color:var(--muted);margin-left:4px}
   /* detail */
   .d-tools{display:flex;gap:8px;align-items:center}
@@ -926,12 +942,13 @@
         <span class="s-count" id="sCount" aria-live="polite"></span>
       </div>
       <input class="s-query" id="sQuery" type="search" enterkeyhint="search" autocomplete="off"
-             placeholder="搜尋標題、簡介、內文、作者" aria-label="搜尋關鍵字" />
+             placeholder="🔍 搜尋標題、簡介、內文、作者" aria-label="搜尋爬到的全部內容" />
       <div class="s-filters">
         <select id="sBoard" aria-label="版面"></select>
         <select id="sFav" aria-label="篩選">
           <option value="">全部文章</option>
           <option value="1">★ 我的最愛</option>
+          <option value="e">⚠ 沒抓到內容</option>
         </select>
         <select id="sSort" aria-label="排序">
           <option value="new">最新發文</option>
@@ -941,6 +958,7 @@
         </select>
       </div>
     </div>
+    <div class="s-notice" id="sNotice" hidden></div>
     <div class="s-list" id="sList"></div>
     <nav class="s-pager" id="sPager" aria-label="分頁" hidden>
       <button class="btn ghost small" id="sPrev" type="button">‹ 上一頁</button>
@@ -1751,6 +1769,7 @@ function importAnyPayload(payload){
   if (!payload) return false;
   if (payload.type === "eyny-reader-import") return importFromPayload(payload);
   if (payload.type === "eyny-crawl") return importCrawl(payload);
+  if (payload.type === "eyny-recrawl") return importRecrawl(payload);
   return false;
 }
 $("importPasteBtn").addEventListener("click", function(){
@@ -1830,9 +1849,20 @@ $("clipboardBtn").addEventListener("click", function(){
    page's own origin; messages from any other origin are ignored. It
    retries until acknowledged, so a repeated importId is only acked. */
 var handledImports = {};
+var userscriptVersion = "";   /* from its hello; 重新擷取 needs 1.3.0 */
+function versionAtLeast(v, min){
+  var a = String(v || "").split("."), b = String(min).split(".");
+  for (var i = 0; i < 3; i++){
+    var x = Number(a[i]) || 0, y = Number(b[i]) || 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
 function onUserscriptHello(version){
   var v = String(version || "").replace(/[^0-9.]/g, "");
-  setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。文章頁點右下角「📖 擷取小說」，版面列表頁點「🔍 爬這個版」。", "ok");
+  userscriptVersion = v || "0";
+  setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。文章頁點右下角「📖 擷取小說」，版面列表頁點「🔍 爬這個版」。" +
+    (versionAtLeast(v, "1.3.0") ? "" : "有新版 1.3：按下面「安裝擷取腳本」再裝一次，就能用爬文搜尋的「重新擷取」。"), "ok");
   /* tell it which crawled threads are already stored (crawl search script) */
   if (typeof onSearchHello === "function") onSearchHello();
 }
@@ -1843,7 +1873,7 @@ window.addEventListener("message", function(e){
   if (d.type === "eyny-userscript-hello"){ onUserscriptHello(d.version); return; }
   if ((d.type !== "eyny-reader-import" && d.type !== "eyny-reader-crawl") || d.from !== "userscript") return;
   var p = d.payload;
-  if (!p || (p.type !== "eyny-reader-import" && p.type !== "eyny-crawl")) return;
+  if (!p || (p.type !== "eyny-reader-import" && p.type !== "eyny-crawl" && p.type !== "eyny-recrawl")) return;
   var id = String(p.importId || "");
   function ack(){ window.postMessage({ type: "eyny-reader-import-ack", importId: id }, location.origin); }
   if (id && handledImports[id]){ ack(); return; }
@@ -2896,6 +2926,10 @@ var searchLoaded = null;
 var searchMemoryOnly = false;
 var searchPage = 1;
 var detailTid = "";
+var RECRAWL_MAX = 300;            /* threads per 重新擷取 run: about five minutes */
+var ERR_CODES = ["logout", "fetch", "titles", "stopped"];
+function cleanErr(x){ return ERR_CODES.indexOf(x) >= 0 ? x : ""; }
+function hasText(e){ return !!(e && String(e.text || "").trim()); }
 
 function idbRun(mode, fn){
   return new Promise(function(resolve, reject){
@@ -2935,18 +2969,28 @@ function loadSearchIndex(){
   }
   return searchLoaded;
 }
+/* known: threads a crawl may skip. Failed ones (no opening, and not a
+   post shown only to those who reply) are left out, so crawling the
+   board again retries them. rev 2: older meta counted those as known. */
 function computeMeta(){
   var keys = Object.keys(searchIndex.entries);
   return {
+    rev: 2,
     count: keys.length,
-    known: keys.filter(function(k){ return searchIndex.entries[k].v === 2; })
+    known: keys.filter(function(k){
+      var e = searchIndex.entries[k];
+      return e.v === 2 && (hasText(e) || !!e.reply);
+    })
   };
 }
 var searchMetaReady = idbRun("readonly", function(s){ return s.get("searchMeta"); })
   .then(function(m){
-    if (m && Array.isArray(m.known)){ searchMeta = m; return; }
-    /* saved by the previous version, which kept no meta */
-    return loadSearchIndex().then(function(){ searchMeta = computeMeta(); });
+    if (m && Array.isArray(m.known) && m.rev === 2){ searchMeta = m; return; }
+    /* missing (first version) or counting failed threads as known */
+    return loadSearchIndex().then(function(){
+      searchMeta = computeMeta();
+      if (!searchMemoryOnly) return idbRun("readwrite", function(s){ return s.put(searchMeta, "searchMeta"); });
+    });
   })
   .catch(function(){ searchMemoryOnly = true; });
 
@@ -3002,6 +3046,8 @@ function importCrawl(payload){
       var tid = String(e.tid), prev = searchIndex.entries[tid];
       var raw = typeof e.text === "string" ? e.text
         : ver < 2 && typeof e.snippet === "string" ? e.snippet : null;
+      /* an empty result (logged out, hidden) never wipes an opening stored earlier */
+      if (raw !== null && !raw.trim() && hasText(prev)) raw = null;
       if (!prev) added++;
       searchIndex.entries[tid] = {
         tid: tid,
@@ -3016,10 +3062,15 @@ function importCrawl(payload){
         boardKey: key,
         text: raw !== null ? raw.slice(0, 4000) : prev ? prev.text || "" : "",
         hidden: raw !== null ? !!e.hidden : !!(prev && prev.hidden),
+        /* logged in, yet only those who reply see it: not a crawl failure */
+        reply: raw !== null ? !!(e.hidden && e.reply) : !!(prev && prev.reply),
+        /* why there is no opening: logout, fetch, titles (titles-only crawl), stopped */
+        err: raw !== null || hasText(prev) ? "" : cleanErr(e.err) || (prev && cleanErr(prev.err)) || "",
         v: raw !== null ? (ver >= 2 ? 2 : 1) : prev ? prev.v || 0 : 0,
         crawledAt: now
       };
     });
+    var missing = valid.filter(function(e){ return needsRetry(searchIndex.entries[String(e.tid)]); }).length;
     if (payload.board){
       searchIndex.boards[key] = {
         name: String(payload.board.name || "未命名版面").slice(0, 60),
@@ -3030,7 +3081,37 @@ function importCrawl(payload){
     pruneSearchIndex();
     return saveSearchIndex().then(function(){
       openSearch({ b: key });
-      toast("爬文完成：共 " + valid.length + " 篇，新的 " + added + " 篇。" + (payload.note || ""));
+      toast("爬文完成：共 " + valid.length + " 篇，新的 " + added + " 篇" +
+        (missing ? "，" + missing + " 篇沒抓到內容（標 ERROR，可以重新擷取）" : "") + "。" + (payload.note || ""));
+    });
+  });
+  return true;
+}
+/* 重新擷取 results (payload type "eyny-recrawl"): only the opening of
+   threads stored here changes. A thread that failed again keeps any
+   opening it had; threads the run never reached are not listed. */
+function importRecrawl(payload){
+  if (!payload || !Array.isArray(payload.results)) return false;
+  loadSearchIndex().then(function(){
+    var got = 0, still = 0, now = Date.now();
+    payload.results.forEach(function(r){
+      var e = r && /^\d+$/.test(String(r.tid)) ? searchIndex.entries[String(r.tid)] : null;
+      if (!e) return;
+      var text = typeof r.text === "string" ? r.text.slice(0, 4000) : null;
+      if (text !== null && text.trim()){
+        e.text = text; e.hidden = false; e.reply = false; e.err = ""; e.v = 2; got++;
+      } else {
+        still++;
+        if (hasText(e)) return;
+        if (text !== null){ e.text = ""; e.hidden = !!r.hidden; e.reply = !!(r.hidden && r.reply); e.err = ""; e.v = 2; }
+        else e.err = cleanErr(r.err) || "fetch";
+      }
+      e.crawledAt = now;
+      derivedMap.delete(e);   /* changed in place: drop the cached synopsis */
+    });
+    return saveSearchIndex().then(function(){
+      openSearch(parseRoute(payload.back) || {});
+      toast("重新擷取完成：補到 " + got + " 篇" + (still ? "，" + still + " 篇還是沒抓到" : "") + "。" + (payload.note || ""));
     });
   });
   return true;
@@ -3115,20 +3196,35 @@ function listSnippet(e, terms){
     text: (start ? "…" : "") + flat.slice(start, start + 100) + (start + 100 < flat.length ? "…" : "")
   };
 }
+/* ok: an opening is stored. reply: fetched logged in, but the post shows
+   only to those who reply. error (tagged ERROR, 重新擷取 retries it):
+   logged out, network, titles only, or an older "hidden" result whose
+   cause is unknown (often a crawl that EYNY logged out midway). */
+function entryState(e){
+  if (derive(e).lines.length) return "ok";
+  return e.reply ? "reply" : "error";
+}
+function needsRetry(e){ return !!e && entryState(e) === "error"; }
 function emptyReason(e){
-  if (e.hidden) return "（要登入或回覆才看得到內容）";
-  if (!e.v) return "（還沒抓到內容，下次爬這個版會再試）";
+  if (e.err === "logout") return "（爬的時候被 EYNY 登出，沒抓到內容）";
+  if (e.err === "titles") return "（只抓了標題，按「重新擷取」補內容）";
+  if (e.err === "fetch") return "（網路錯誤，沒抓到內容）";
+  if (e.err === "stopped") return "（爬文中途停下，沒抓到內容）";
+  if (e.reply) return "（要回覆才看得到內容）";
+  if (e.hidden) return "（要登入或回覆才看得到內容，可能是被登出時抓的）";
+  if (!e.v) return "（還沒抓到內容）";
   return "（沒抓到內容）";
 }
 
-/* ---- route: #search?q=&b=&f=&s=&p=&t= ---- */
-function readRoute(){
-  var h = location.hash;
+/* ---- route: #search?q=&b=&f=&s=&p=&t=  (f: 1 favourites, e no opening) ---- */
+function parseRoute(h){
+  h = String(h || "");
   if (h !== "#search" && h.indexOf("#search?") !== 0) return null;
-  var p = new URLSearchParams(h.slice(8));
-  return { q: p.get("q") || "", b: p.get("b") || "", f: p.get("f") === "1" ? "1" : "", s: p.get("s") || "",
+  var p = new URLSearchParams(h.slice(8)), f = p.get("f");
+  return { q: p.get("q") || "", b: p.get("b") || "", f: f === "1" || f === "e" ? f : "", s: p.get("s") || "",
            p: Math.max(1, parseInt(p.get("p"), 10) || 1), t: p.get("t") || "" };
 }
+function readRoute(){ return parseRoute(location.hash); }
 function routeHash(r){
   var p = new URLSearchParams();
   if (r.q) p.set("q", r.q);
@@ -3189,7 +3285,9 @@ function highlight(text, terms){
   }).join("");
 }
 function metaParts(e, hideBoard, terms){
-  var meta = [];
+  var meta = [], st = entryState(e);
+  if (st === "error") meta.push('<span class="s-err" title="' + esc(emptyReason(e)) + '">ERROR</span>');
+  else if (st === "reply") meta.push('<span class="s-tag">要回覆</span>');
   if (e.category) meta.push('<span class="cat">' + esc(e.category) + "</span>");
   if (e.board && !hideBoard) meta.push(esc(e.board));
   if (e.author) meta.push(highlight(e.author, terms));
@@ -3202,8 +3300,12 @@ function favCount(){
   return Object.keys(searchFavs).filter(function(k){ return searchIndex.entries[k]; }).length;
 }
 function renderFavOption(){
-  var n = favCount();
+  var n = favCount(), bad = 0;
+  Object.keys(searchIndex.entries).forEach(function(k){
+    if (entryState(searchIndex.entries[k]) !== "ok") bad++;
+  });
   $("sFav").options[1].textContent = "★ 我的最愛" + (n ? "（" + n + "）" : "");
+  $("sFav").options[2].textContent = "⚠ 沒抓到內容" + (bad ? "（" + bad + "）" : "");
 }
 function renderBoardOptions(){
   var sel = $("sBoard"), cur = sel.value;
@@ -3227,7 +3329,8 @@ function searchResults(){
   var terms = searchTerms();
   var list = all.filter(function(e){
     if (f.b && e.boardKey !== f.b) return false;
-    if (f.f && !searchFavs[e.tid]) return false;
+    if (f.f === "1" && !searchFavs[e.tid]) return false;
+    if (f.f === "e" && entryState(e) === "ok") return false;
     if (!terms.length) return true;
     var hay = derive(e).hay;
     return terms.every(function(t){ return hay.indexOf(t) >= 0; });
@@ -3255,8 +3358,9 @@ function renderSearch(){
   if (!all.length){
     $("sList").innerHTML = '<div class="s-empty"><b>還沒有爬文資料</b><br>裝好「擷取腳本」後，到 EYNY 版面的文章列表頁點右下角「🔍 爬這個版」，抓完會自動回到這裡。<br>在別台裝置備份過的話，按下面的「匯入備份」就能搬過來。</div>';
   } else if (!list.length){
-    $("sList").innerHTML = '<div class="s-empty">' + (f.f && !favCount()
+    $("sList").innerHTML = '<div class="s-empty">' + (f.f === "1" && !favCount()
       ? "還沒有收藏的文章。點文章右上角的 ☆ 就能加入我的最愛。"
+      : f.f === "e" && !terms.length ? "每一篇都有抓到內容。"
       : "找不到符合的文章，換個關鍵字試試。") + "</div>";
   } else {
     $("sList").innerHTML = list.slice(start, start + SEARCH_PAGE).map(function(e){
@@ -3268,10 +3372,12 @@ function renderSearch(){
         (snip ? '<p class="s-snip"><span class="s-src">' + esc(snip.label) + "</span>" + highlight(snip.text, terms) + "</p>"
               : '<p class="s-snip muted">' + emptyReason(e) + "</p>") +
         '<div class="s-actions"><a class="s-link" href="' + detail + '" data-open="' + esc(e.tid) + '">簡介與試讀</a>' +
-        '<a class="s-link" href="' + esc(e.url) + '" target="_blank" rel="noopener">EYNY 原文 ↗</a></div>' +
+        '<a class="s-link" href="' + esc(e.url) + '" target="_blank" rel="noopener">EYNY 原文 ↗</a>' +
+        (snip ? "" : '<button class="s-link" type="button" data-retry="' + esc(e.tid) + '">重新擷取</button>') + "</div>" +
         "</article>";
     }).join("");
   }
+  renderNotice(f, all, terms);
   renderPager(list.length, pages, start);
   var boards = Object.keys(searchIndex.boards).map(function(k){
     var b = searchIndex.boards[k];
@@ -3296,6 +3402,68 @@ function renderPager(total, pages, start){
   sel.value = String(searchPage);
 }
 
+/* ---- failed threads: a notice over the list, 重新擷取 ----
+   The reader cannot reach EYNY itself, so 重新擷取 hands the list to
+   the userscript (1.3+) on this page, which opens EYNY, fetches each
+   thread with the user's login and comes back with an "eyny-recrawl"
+   payload (importRecrawl). */
+var noticeTargets = [];
+function renderNotice(f, all, terms){
+  /* the board and favourite filters apply, the keywords do not: a
+     thread without an opening only matches by its title */
+  noticeTargets = all.filter(function(e){
+    return (!f.b || e.boardKey === f.b) && (f.f !== "1" || searchFavs[e.tid]) && needsRetry(e);
+  });
+  var n = noticeTargets.length, box = $("sNotice");
+  box.hidden = !n;
+  if (!n){ box.innerHTML = ""; return; }
+  var msg = f.f === "e" ? "標 ERROR 的是沒抓到內容的文章，可以重新擷取。"
+    : terms.length ? "有 " + n + " 篇沒抓到內容，這些只搜得到標題。"
+    : "有 " + n + " 篇沒抓到內容（標 ERROR）。";
+  box.innerHTML = "<p>⚠ " + esc(msg) + "</p>" +
+    (f.f === "e" ? "" : '<button class="s-link" type="button" data-act="only">只看這些</button>') +
+    '<button class="s-link" type="button" data-act="retry">全部重新擷取（' + Math.min(n, RECRAWL_MAX) + " 篇）</button>";
+}
+function startRecrawl(list){
+  list = list.filter(function(e){ return e && isHttp(e.url); });
+  if (!list.length) return;
+  if (!userscriptVersion || !versionAtLeast(userscriptVersion, "1.3.0")){
+    confirmModal(userscriptVersion ? "擷取腳本要更新" : "要先裝擷取腳本",
+      "重新擷取要靠擷取腳本在 EYNY 用你的登入去抓。" +
+      (userscriptVersion ? "你現在是 v" + userscriptVersion + "，需要 1.3 版以上。" : "這個瀏覽器沒偵測到擷取腳本。") +
+      "請回書架，在「擷取腳本」分頁按「安裝擷取腳本」（iPhone 要重新安裝一次），再回來按一次。", "知道了", true);
+    return;
+  }
+  var batch = list.slice(0, RECRAWL_MAX);
+  var mins = Math.max(1, Math.round(batch.length * 1.5 / 60));
+  var body = batch.length === 1
+    ? "會跳到 EYNY，用你在那邊的登入抓「" + batch[0].title + "」，抓完自動回到這裡。"
+    : "會跳到 EYNY，用你在那邊的登入一篇一篇抓（大約 " + mins + " 分鐘，請停在那個分頁），抓完自動回到這裡。" +
+      (list.length > batch.length ? "一次最多 " + RECRAWL_MAX + " 篇，剩下的抓完再按一次。" : "");
+  confirmModal(batch.length === 1 ? "重新擷取這篇？" : "重新擷取 " + batch.length + " 篇？",
+    body + "請先確認 EYNY 是登入狀態，被登出的話腳本會停下來。", "開始").then(function(yes){
+    if (!yes) return;
+    var job = { jobId: String(Date.now()), back: location.hash,
+                items: batch.map(function(e){ return { tid: e.tid, url: e.url, title: e.title }; }) };
+    var answered = false;
+    function onAck(ev){
+      var d = ev.data;
+      if (ev.origin !== location.origin || !d || d.type !== "eyny-userscript-recrawl-ack" || String(d.jobId) !== job.jobId) return;
+      answered = true;
+      window.removeEventListener("message", onAck);
+      if (d.error) confirmModal("沒辦法開始", "擷取腳本存不了這份清單（" + d.error + "）。重新整理這頁再試一次。", "知道了", true);
+      else toast("正在前往 EYNY 重新擷取…");
+    }
+    window.addEventListener("message", onAck);
+    window.postMessage({ type: "eyny-reader-recrawl", job: job }, location.origin);
+    setTimeout(function(){
+      if (answered) return;
+      window.removeEventListener("message", onAck);
+      confirmModal("擷取腳本沒有回應", "請確認擷取腳本是 1.3 版以上而且有啟用，重新整理這頁再按一次。", "知道了", true);
+    }, 3000);
+  });
+}
+
 /* ---- detail ---- */
 function paras(text, terms){
   return text.split("\n").filter(Boolean).map(function(l){ return "<p>" + highlight(l, terms) + "</p>"; }).join("");
@@ -3304,19 +3472,19 @@ function renderDetail(e){
   var d = derive(e), terms = searchTerms(), html = [];
   html.push('<h2 class="d-title" id="sdTitle">' + highlight(e.title, terms) + "</h2>");
   html.push('<div class="s-meta">' + metaParts(e, false, terms).join("・") + "</div>");
+  var retryBtn = '<button class="btn small" type="button" data-retry="' + esc(e.tid) + '">重新擷取這篇</button>';
   if (!d.lines.length){
-    html.push('<p class="d-note">' + (e.hidden
-      ? "這篇要登入或回覆才看得到內容，請按右上角「EYNY 原文」。"
-      : "沒抓到這篇的內容，請按右上角「EYNY 原文」看看。") + "</p>");
+    html.push('<div class="d-sec d-retry"><p>' + esc(emptyReason(e).replace(/^（|）$/g, "")) +
+      "。可以按「重新擷取這篇」再抓一次，或按右上角「EYNY 原文」去看。</p>" + retryBtn + "</div>");
   } else {
     if (d.syn) html.push('<section class="d-sec"><h3>簡介</h3><div class="d-text">' + paras(d.syn, terms) + "</div></section>");
     if (d.chap) html.push('<section class="d-sec"><h3>試讀：' + esc(d.chapTitle) + '</h3><div class="d-text">' + paras(d.chap, terms) + "</div></section>");
     var all = paras(d.lines.join("\n"), terms);
     if (d.syn || d.chap) html.push('<details class="d-sec"><summary>完整開頭（含前言）</summary><div class="d-text">' + all + "</div></details>");
     else html.push('<section class="d-sec"><h3>開頭</h3><div class="d-text">' + all + "</div></section>");
-    html.push('<p class="d-note">' + (e.v === 1
-      ? "這篇是舊版腳本爬的，只存了開頭 300 字。擷取腳本更新到 1.2 版後再爬一次這個版，就會補上簡介和第一章。"
-      : "這裡只存了開頭約 3000 字。想看完整內容，按右上角「EYNY 原文」，在原文頁點「📖 擷取小說」就能加入書架。") + "</p>");
+    html.push(e.v === 1
+      ? '<div class="d-sec d-retry"><p>這篇是舊版腳本爬的，只存了開頭 300 字。重新擷取就會補上簡介和第一章。</p>' + retryBtn + "</div>"
+      : '<p class="d-note">這裡只存了開頭約 3000 字。想看完整內容，按右上角「EYNY 原文」，在原文頁點「📖 擷取小說」就能加入書架。</p>');
   }
   $("sdBody").innerHTML = html.join("");
   $("sdOrig").href = e.url;
@@ -3437,6 +3605,8 @@ function cleanBackupEntry(e, tid){
     boardKey: String(e.boardKey || "name:").slice(0, 80),
     text: text.slice(0, 4000),
     hidden: !!e.hidden,
+    reply: !!e.reply,
+    err: cleanErr(e.err),
     v: e.v === 2 ? 2 : e.v === 1 || text ? 1 : 0,
     crawledAt: Number(e.crawledAt) || 0
   };
@@ -3457,7 +3627,11 @@ function importSearchBackup(data){
       var next = cleanBackupEntry(e, tid), prev = searchIndex.entries[tid];
       if (!prev){ searchIndex.entries[tid] = next; added++; return; }
       if (next.crawledAt <= (prev.crawledAt || 0)) return;
-      if (!next.v && prev.v){ next.text = prev.text; next.hidden = prev.hidden; next.v = prev.v; }
+      /* a later but failed crawl keeps the opening stored here */
+      if (!hasText(next) && (hasText(prev) || (!next.v && prev.v))){
+        next.text = prev.text || ""; next.hidden = !!prev.hidden; next.reply = !!prev.reply;
+        next.err = cleanErr(prev.err); next.v = prev.v || 0;
+      }
       searchIndex.entries[tid] = next; updated++;
     });
     var boards = data.index.boards && typeof data.index.boards === "object" ? data.index.boards : {};
@@ -3540,9 +3714,24 @@ $("sPage").addEventListener("change", function(){ goPage(Number(this.value) || 1
 $("sBack").addEventListener("click", closeSearch);
 $("sdBack").addEventListener("click", closeDetail);
 $("sdFav").addEventListener("click", function(){ toggleFav(detailTid); });
+function retryFrom(ev){
+  var b = ev.target.closest("[data-retry]");
+  if (!b) return false;
+  startRecrawl([searchIndex.entries[b.getAttribute("data-retry")]]);
+  return true;
+}
+$("sdBody").addEventListener("click", retryFrom);
+$("sNotice").addEventListener("click", function(ev){
+  var b = ev.target.closest("[data-act]");
+  if (!b) return;
+  if (b.getAttribute("data-act") === "retry"){ startRecrawl(noticeTargets); return; }
+  $("sFav").value = "e";
+  onFiltersChanged();
+});
 $("sList").addEventListener("click", function(ev){
   var star = ev.target.closest("[data-fav]");
   if (star){ toggleFav(star.getAttribute("data-fav")); return; }
+  if (retryFrom(ev)) return;
   var open = ev.target.closest("[data-open]");
   if (open && ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey){
     ev.preventDefault();
