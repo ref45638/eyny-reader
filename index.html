@@ -928,6 +928,7 @@
   .d-text{font-family:var(--serif);font-size:16.5px;line-height:1.9;word-break:break-word}
   .d-text p{margin:0 0 .6em}
   .d-note{font-size:13px;color:var(--muted);line-height:1.8;margin:14px 2px 0}
+  .d-export{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 2px 0;font-size:13.5px;color:var(--muted)}
   @media (prefers-color-scheme: dark){
     .s-bar h2,.s-title,.d-title{color:#efe9d4}
     .s-back,.s-link{color:#d8e2d4}
@@ -3486,6 +3487,9 @@ function renderDetail(e){
       ? '<div class="d-sec d-retry"><p>這篇是舊版腳本爬的，只存了開頭 300 字。重新擷取就會補上簡介和第一章。</p>' + retryBtn + "</div>"
       : '<p class="d-note">這裡只存了開頭約 3000 字。想看完整內容，按右上角「EYNY 原文」，在原文頁點「📖 擷取小說」就能加入書架。</p>');
   }
+  html.push('<div class="d-export"><span>匯出這篇：</span>' +
+    '<button class="s-link" type="button" data-export="txt" data-tid="' + esc(e.tid) + '">文字檔 TXT</button>' +
+    '<button class="s-link" type="button" data-export="json" data-tid="' + esc(e.tid) + '">備份檔 JSON</button></div>');
   $("sdBody").innerHTML = html.join("");
   $("sdOrig").href = e.url;
   updateDetailFav();
@@ -3720,7 +3724,54 @@ function retryFrom(ev){
   startRecrawl([searchIndex.entries[b.getAttribute("data-retry")]]);
   return true;
 }
-$("sdBody").addEventListener("click", retryFrom);
+/* ---- one thread out: a text file to read or share, or a one-thread
+   backup that 匯入備份 on another device merges in ---- */
+function safeName(s){
+  return String(s || "").replace(/[\\\/:*?"<>|\r\n\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "未命名";
+}
+function entryText(e){
+  var d = derive(e), meta = [], nums = [];
+  if (e.author) meta.push("作者：" + e.author);
+  if (e.board) meta.push("版面：" + e.board);
+  if (e.category) meta.push("分類：" + e.category);
+  if (e.date) nums.push("發文：" + e.date);
+  if (e.replies != null) nums.push("回覆 " + e.replies);
+  if (e.views != null) nums.push("觀看 " + e.views);
+  var out = [e.title];
+  if (meta.length) out.push(meta.join("　"));
+  if (nums.length) out.push(nums.join("　"));
+  out.push("原文：" + e.url);
+  if (e.crawledAt) out.push("爬取：" + ymd(e.crawledAt));
+  if (!d.lines.length) out.push("", emptyReason(e));
+  else {
+    if (d.syn) out.push("", "【簡介】", d.syn);
+    out.push("", "【開頭】", d.lines.join("\n"), "", "（爬文搜尋只存了開頭約 3000 字，完整內容請看原文。）");
+  }
+  return out.join("\n");
+}
+function exportEntry(tid, kind){
+  var e = searchIndex.entries[tid];
+  if (!e) return;
+  var name = safeName(e.title);
+  if (kind === "txt"){
+    downloadFile("\uFEFF" + entryText(e).replace(/\n/g, "\r\n"), name + ".txt", "text/plain;charset=utf-8");
+    toast("已匯出「" + e.title + "」的文字檔。");
+    return;
+  }
+  var entries = {}, boards = {}, favs = {};
+  entries[tid] = e;
+  if (searchIndex.boards[e.boardKey]) boards[e.boardKey] = searchIndex.boards[e.boardKey];
+  if (searchFavs[tid]) favs[tid] = searchFavs[tid];
+  downloadFile(JSON.stringify({ app: "eyny-reader", type: "search-backup", version: 1, exportedAt: Date.now(),
+                                index: { entries: entries, boards: boards }, favs: favs }),
+    "eyny-search-" + name + ".json", "application/json");
+  toast("已匯出「" + e.title + "」的備份檔。在別台裝置的爬文搜尋按「匯入備份」就能加進去。");
+}
+$("sdBody").addEventListener("click", function(ev){
+  if (retryFrom(ev)) return;
+  var x = ev.target.closest("[data-export]");
+  if (x) exportEntry(x.getAttribute("data-tid"), x.getAttribute("data-export"));
+});
 $("sNotice").addEventListener("click", function(ev){
   var b = ev.target.closest("[data-act]");
   if (!b) return;
