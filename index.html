@@ -318,6 +318,8 @@
     margin-top:-6px;border-radius:8px;
   }
   .book .del:hover{color:var(--seal)}
+  .book .bacts{display:flex;align-self:stretch;margin:0 -6px}   /* 98px: two 44px+ targets in the 14px gap */
+  .book .bacts .del{padding:8px 9px;flex:1}
   .empty{
     padding:26px 10px 32px;text-align:center;color:var(--muted);font-size:14.5px;line-height:1.9;width:100%;
   }
@@ -1002,6 +1004,7 @@
     <p id="modalBody"></p>
     <div class="row">
       <button class="btn ghost" id="modalCancel" type="button">取消</button>
+      <button class="btn ghost" id="modalAlt" type="button" style="display:none"></button>
       <button class="btn" id="modalOk" type="button">確定</button>
     </div>
   </div>
@@ -1084,11 +1087,14 @@ function focusQuietly(el){
 if (!el) return;
 try { el.focus({ preventScroll: true });} catch(e){ el.focus();}
 }
-function confirmModal(title, body, okText, hideCancel){
+/* resolves true (ok), false (cancel, Esc) or "alt" (the optional third button) */
+function confirmModal(title, body, okText, hideCancel, altText){
 $("modalTitle").textContent = title;
 $("modalBody").textContent = body;
 $("modalOk").textContent = okText || "確定";
 $("modalCancel").style.display = hideCancel ? "none" : "";
+$("modalAlt").textContent = altText || "";
+$("modalAlt").style.display = altText ? "" : "none";
 modalReturnFocus = document.activeElement;
 $("modalBack").classList.add("show");
 /* focus the safe choice: 取消 when there is one */
@@ -1103,6 +1109,7 @@ if (modalResolve) modalResolve(result);
 }
 $("modalOk").addEventListener("click", function(){ closeModal(true);});
 $("modalCancel").addEventListener("click", function(){ closeModal(false);});
+$("modalAlt").addEventListener("click", function(){ closeModal("alt");});
 /* Esc dismisses the dialog only (not the reader underneath) */
 $("modalBack").addEventListener("keydown", function(e){
 if (e.key !== "Escape") return;
@@ -1711,13 +1718,47 @@ function renderHome(){
       '</button>' +
       '<div class="bmeta"><span class="t">' + esc(b.title) + '</span>' +
         b.chapters.length + ' 章・' + fmtChars(charCount(b)) + '</div>' +
-      '<button class="del" type="button" data-del="' + b.id + '">移除</button>' +
+      '<div class="bacts">' +
+        '<button class="del" type="button" data-export-book="' + b.id + '" aria-label="匯出《' + esc(b.title) + '》">匯出</button>' +
+        '<button class="del" type="button" data-del="' + b.id + '" aria-label="移除《' + esc(b.title) + '》">移除</button>' +
+      '</div>' +
     '</div>';
   }).join("");
+}
+/* one book out: a text file (chapters in order) to read elsewhere or
+   share, or a one-book backup that 匯入備份 merges on another device */
+function bookText(b){
+  var out = [b.title];
+  if (b.author) out.push("作者：" + b.author);
+  if (b.sourceUrl) out.push("來源：" + b.sourceUrl);
+  out.push("共 " + b.chapters.length + " 章");
+  b.chapters.forEach(function(c){
+    out.push("", "", c.title || "");
+    c.paras.forEach(function(p){ out.push("　　" + p); });
+  });
+  return out.join("\n");
+}
+function exportBook(id){
+  var b = books.find(function(x){ return x.id === id; });
+  if (!b) return;
+  confirmModal("匯出《" + b.title + "》",
+    "文字檔：整本照章節排好，可以用別的閱讀器看或傳給別人。備份檔：到另一台裝置按書架的「匯入備份」就能加進去，閱讀進度也會帶著。",
+    "文字檔 TXT", false, "備份檔 JSON").then(function(r){
+    if (r === true){
+      downloadFile("\uFEFF" + bookText(b).replace(/\n/g, "\r\n"), safeName(b.title) + ".txt", "text/plain;charset=utf-8");
+      toast("已匯出《" + b.title + "》的文字檔。");
+    } else if (r === "alt"){
+      downloadFile(JSON.stringify({ app: "eyny-reader", version: 1, books: [b] }),
+        "eyny-reader-" + safeName(b.title) + ".json", "application/json");
+      toast("已匯出《" + b.title + "》的備份檔。在別台裝置按書架的「匯入備份」就能加進去。");
+    }
+  });
 }
 document.addEventListener("click", function(e){
   var openBtn = e.target.closest("[data-open]");
   if (openBtn){ openReader(openBtn.getAttribute("data-open")); return; }
+  var expBtn = e.target.closest("[data-export-book]");
+  if (expBtn){ exportBook(expBtn.getAttribute("data-export-book")); return; }
   var delBtn = e.target.closest("[data-del]");
   if (delBtn){
     var id = delBtn.getAttribute("data-del");
