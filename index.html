@@ -955,8 +955,8 @@
           <option value="e">⚠ 沒抓到內容</option>
         </select>
         <select id="sSort" aria-label="排序">
+          <option value="replies" selected>回覆最多</option>
           <option value="new">最新發文</option>
-          <option value="replies">回覆最多</option>
           <option value="crawled">最近爬到</option>
           <option value="faved">最近收藏</option>
         </select>
@@ -3362,7 +3362,10 @@ function emptyReason(e){
   return "（沒抓到內容）";
 }
 
-/* ---- route: #search?q=&b=&f=&s=&p=&t=  (f: 1 favourites, e no opening) ---- */
+/* ---- route: #search?q=&b=&f=&s=&p=&t=  (f: 1 favourites, e no opening) ----
+   s is left out of the URL when it is the default sort */
+var SORT_DEFAULT = "replies";
+var SORTS = ["replies", "new", "crawled", "faved"];
 function parseRoute(h){
   h = String(h || "");
   if (h !== "#search" && h.indexOf("#search?") !== 0) return null;
@@ -3376,7 +3379,7 @@ function routeHash(r){
   if (r.q) p.set("q", r.q);
   if (r.b) p.set("b", r.b);
   if (r.f) p.set("f", r.f);
-  if (r.s && r.s !== "new") p.set("s", r.s);
+  if (r.s && r.s !== SORT_DEFAULT) p.set("s", r.s);
   if (r.p > 1) p.set("p", r.p);
   if (r.t) p.set("t", r.t);
   var qs = p.toString();
@@ -3397,7 +3400,7 @@ function applyRoute(){
     $("sBoard").value = r.b;
     if ($("sBoard").value !== r.b) $("sBoard").value = "";
     $("sFav").value = r.f;
-    $("sSort").value = ["replies", "crawled", "faved"].indexOf(r.s) >= 0 ? r.s : "new";
+    $("sSort").value = SORTS.indexOf(r.s) >= 0 ? r.s : SORT_DEFAULT;
     searchPage = r.p;
     renderSearch();
     if (r.t && searchIndex.entries[r.t]) showDetail(r.t); else hideDetail();
