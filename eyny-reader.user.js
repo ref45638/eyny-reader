@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         EYNY 小說擷取
 // @namespace    https://ref45638.github.io/eyny-reader/
-// @version      1.4.0
-// @description  EYNY 文章頁加「擷取小說」按鈕，自動翻頁抓樓主正文送上閱讀器書架；版面列表頁加「爬這個版」，抓各篇開頭（簡介、第一章）或只抓標題到閱讀器的爬文搜尋，被登出會自動停下，沒抓到的可在閱讀器「重新擷取」。
+// @version      1.5.0
+// @description  EYNY 文章頁加「擷取小說」按鈕，自動翻頁抓樓主正文送上閱讀器書架；版面列表頁加「爬這個版」，抓各篇開頭（簡介、第一章）或只抓標題到閱讀器的爬文搜尋，被登出會自動停下，沒抓到的可在閱讀器「重新擷取」，想看的可在爬文搜尋按「擷取此篇」整篇放上書架。
 // @match        *://*.eyny.com/*
 // @match        https://ref45638.github.io/eyny-reader/*
 // @grant        GM.getValue
@@ -30,11 +30,13 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.4.0";
+  var VERSION = "1.5.0";
   var DEFAULT_READER_URL = "https://ref45638.github.io/eyny-reader/";
   var KEY_PENDING = "pendingImport";   /* a book for the shelf */
   var KEY_CRAWL = "pendingCrawl";      /* crawl and 重新擷取 results for the search view */
   var KEY_RECRAWL = "pendingRecrawl";  /* threads the reader asked to fetch again */
+  var KEY_EXTRACT = "pendingExtract";  /* one thread the reader asked to put on the shelf */
+  var JOB_TTL = 30 * 60 * 1000;        /* a queued job older than this asks first or is dropped */
   var RECRAWL_MAX = 300;
   var HIDDEN_RUN_MAX = 6;              /* this many hidden threads in a row reads as a logout */
   var KEY_KNOWN = "knownTids";         /* threads the reader already has, so re-crawls skip them */
@@ -84,6 +86,8 @@
         gmSet(KEY_KNOWN, JSON.stringify(d.tids.filter(function (t) { return /^\d+$/.test(String(t)); })));
       } else if (d.type === "eyny-reader-recrawl" && d.job && typeof d.job === "object") {
         queueRecrawl(d.job, post);
+      } else if (d.type === "eyny-reader-extract" && d.job && typeof d.job === "object") {
+        queueExtract(d.job, post);
       }
     });
     post({ type: "eyny-userscript-hello", version: VERSION });
@@ -107,6 +111,23 @@
       setTimeout(function () { location.assign(items[0].url); }, 400);
     }, function () {
       post({ type: "eyny-userscript-recrawl-ack", jobId: jobId, error: "腳本儲存空間不能用" });
+    });
+  }
+  /* 擷取此篇 on the reader's crawl search: open the thread, where this
+     script extracts it as if 擷取小說 had been pressed (runQueuedExtract) */
+  function queueExtract(src, post) {
+    var jobId = String(src.jobId || Date.now()).slice(0, 20);
+    var tid = String(src.tid || ""), url = String(src.url || "");
+    if (!/^\d+$/.test(tid) || !isEynyUrl(url)) {
+      post({ type: "eyny-userscript-extract-ack", jobId: jobId, error: "這篇的網址不是 EYNY 文章" });
+      return;
+    }
+    gmSet(KEY_EXTRACT, JSON.stringify({ jobId: jobId, tid: tid, url: url,
+      title: String(src.title || "").slice(0, 200), createdAt: Date.now() })).then(function () {
+      post({ type: "eyny-userscript-extract-ack", jobId: jobId });
+      setTimeout(function () { location.assign(url); }, 400);
+    }, function () {
+      post({ type: "eyny-userscript-extract-ack", jobId: jobId, error: "腳本儲存空間不能用" });
     });
   }
   function deliver(key, type) {
@@ -141,18 +162,52 @@
       GM_registerMenuCommand("設定閱讀器網址", setReaderUrl);
     }
     if (document.getElementById("eynyReaderGo")) return;
-    if (document.getElementById("postlist") || document.querySelector(".t_f")) {
+    var isThread = !!(document.getElementById("postlist") || document.querySelector(".t_f"));
+    if (isThread) {
       addFloatingButton("📖 擷取小說", extract);
     } else if (isListPage(document)) {
       addFloatingButton("🔍 爬這個版", crawl);
     }
-    /* a 重新擷取 queued on the reader runs on the next EYNY page */
-    gmGet(KEY_RECRAWL, "").then(function (raw) {
+    /* a 擷取此篇 queued on the reader runs on that thread's page; a
+       重新擷取 runs on the next EYNY page */
+    gmGet(KEY_EXTRACT, "").then(function (raw) {
       var job = null;
       try { job = raw ? JSON.parse(raw) : null; } catch (e) { job = null; }
-      if (job && Array.isArray(job.items) && job.items.length) recrawl(job);
-      else if (raw) gmDelete(KEY_RECRAWL);
+      if (!job || !/^\d+$/.test(String(job.tid)) || Date.now() - (Number(job.createdAt) || 0) > JOB_TTL) {
+        if (raw) gmDelete(KEY_EXTRACT);
+        return false;
+      }
+      /* elsewhere (the login page, another thread) it waits for the thread */
+      if (!isThread || pageTid() !== String(job.tid)) return false;
+      runQueuedExtract(job);
+      return true;
+    }).then(function (busy) {
+      if (busy) return;
+      gmGet(KEY_RECRAWL, "").then(function (raw) {
+        var job = null;
+        try { job = raw ? JSON.parse(raw) : null; } catch (e) { job = null; }
+        if (job && Array.isArray(job.items) && job.items.length) recrawl(job);
+        else if (raw) gmDelete(KEY_RECRAWL);
+      });
     });
+  }
+  function pageTid() {
+    var m = location.href.match(/[?&]tid=(\d+)/) || location.pathname.match(/thread-(\d+)-/);
+    return m ? m[1] : "";
+  }
+  async function runQueuedExtract(job) {
+    if (loginState(document) === false) {
+      openOverlay("擷取此篇");
+      var c = await ask("閱讀器要擷取「" + (job.title || "這篇") + "」，但你現在沒有登入 EYNY，" +
+        "要登入或回覆才看得到的內容會抓不到。\n先登入的話，登入完回到這篇會自動開始。",
+        ["先去登入", "仍然擷取", "取消"]);
+      if (c === 0) { closeOverlay(); return; }
+      if (c === 2) { await gmDelete(KEY_EXTRACT); closeOverlay(); return; }
+    }
+    await gmDelete(KEY_EXTRACT);
+    var b = document.getElementById("eynyReaderGo");
+    if (b) b.click();   /* the button's own guard keeps a second tap out */
+    else await extract();
   }
   function addFloatingButton(label, action) {
     var b = document.createElement("button");

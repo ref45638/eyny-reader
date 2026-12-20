@@ -930,6 +930,7 @@
   .d-text{font-family:var(--serif);font-size:16.5px;line-height:1.9;word-break:break-word}
   .d-text p{margin:0 0 .6em}
   .d-note{font-size:13px;color:var(--muted);line-height:1.8;margin:14px 2px 0}
+  .d-actions{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;margin:14px 2px 0;font-size:13px;color:var(--muted)}
   .d-export{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:16px 2px 0;font-size:13.5px;color:var(--muted)}
   @media (prefers-color-scheme: dark){
     .s-bar h2,.s-title,.d-title{color:#efe9d4}
@@ -1406,9 +1407,15 @@ var s = String(title || "").replace(/\s+/g, " ").trim();
 s = s.replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
 if (!s) return s;
 if (/^(公告與目錄|作者公告與回覆|全文|開頭)$/.test(s)) return s;
-if (bookTitle && s.indexOf(bookTitle) === 0){
-var rest = s.slice(bookTitle.length).replace(/^[\s:：\-—–・]+/, "");
+/* 書名（二） under a book titled [轉載] 書名((1~8)): the bare name counts */
+if (bookTitle){
+var bare = bookTitle.replace(/^\s*(?:[\[【［(（][^\]】］)）]{0,12}[\]】］)）]\s*)+/, "").replace(/\s*[\[【［(（].*$/, "").trim();
+[bookTitle, bare].some(function(t){
+if (t.length < 2 || s.indexOf(t) !== 0) return false;
+var rest = s.slice(t.length).replace(/^[\s:：\-—–・]+/, "");
 if (rest) s = rest;
+return !!rest;
+});
 }
 var m;
 /* 番外小瑄篇 第4集 … / 平行宇宙 第3篇 … */
@@ -1693,11 +1700,23 @@ chapters: chapters,
 progress: { chapter: 0, page: 0, scroll: 0, percent: 0, updatedAt: 0}
 };
 }
+/* thread id of an EYNY thread URL (…viewthread&tid=N… or thread-N-…) */
+function eynyTid(u){
+var s = String(u || "");
+if (!/eyny\.com/i.test(s)) return "";
+var m = s.match(/[?&]tid=(\d+)/) || s.match(/thread-(\d+)-/);
+return m ? m[1] : "";
+}
 function addBook(book, openIt){
-/* same source URL re-imported: replace content, keep progress if plausible */
+/* same thread re-imported: replace content, keep progress if plausible.
+   The same thread arrives under several URLs (www / www52, page or
+   ordering parameters), so EYNY threads match by thread id. */
 var existing = null;
 if (book.sourceUrl){
-existing = books.find(function(b){ return b.sourceUrl && b.sourceUrl === book.sourceUrl;});
+var tid = eynyTid(book.sourceUrl);
+existing = books.find(function(b){
+return b.sourceUrl && (b.sourceUrl === book.sourceUrl || (tid && eynyTid(b.sourceUrl) === tid));
+});
 }
 if (existing){
 var keepChapter = Math.min(existing.progress.chapter || 0, book.chapters.length - 1);
@@ -1967,9 +1986,12 @@ function versionAtLeast(v, min){
 function onUserscriptHello(version){
   var v = String(version || "").replace(/[^0-9.]/g, "");
   userscriptVersion = v || "0";
+  var news = [];
+  if (!versionAtLeast(v, "1.3.0")) news.push("爬文搜尋可以重新擷取沒抓到的文章");
+  if (!versionAtLeast(v, "1.4.0")) news.push("擷取只抓樓主的樓層，留言不會混進書裡，長串也不會只抓到前 200 頁");
+  if (!versionAtLeast(v, "1.5.0")) news.push("爬文搜尋可以按「擷取此篇」把整篇放上書架");
   setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。文章頁點右下角「📖 擷取小說」，版面列表頁點「🔍 爬這個版」。" +
-    (versionAtLeast(v, "1.4.0") ? "" : "有新版 1.4：按下面「安裝擷取腳本」再裝一次。新版只抓樓主的樓層，不會把留言抓進書裡，" +
-      (versionAtLeast(v, "1.3.0") ? "" : "也能用爬文搜尋的「重新擷取」，") + "長串也不會只抓到前 200 頁。"), "ok");
+    (news.length ? "有新版 1.5：按下面「安裝擷取腳本」再裝一次（iPhone 要重新安裝）。新版：" + news.join("；") + "。" : ""), "ok");
   /* tell it which crawled threads are already stored (crawl search script) */
   if (typeof onSearchHello === "function") onSearchHello();
 }
@@ -2432,8 +2454,12 @@ function openReader(bookId){
   $("readerView").classList.add("open");
   $("readerView").classList.remove("bars-hidden");
   document.body.style.overflow = "hidden";
-  /* the shelf behind the reader leaves the tab order while reading */
+  /* the shelf behind the reader leaves the tab order while reading; so
+     does the crawl search when a book was opened from there (書架上看),
+     which the reader closes back to */
   $("homeView").inert = true;
+  readerOverSearch = $("searchView").hidden ? null : { list: $("searchView").inert, detail: $("sDetail").inert };
+  if (readerOverSearch){ $("searchView").inert = true; $("sDetail").inert = true; }
   renderChapter({ restore: true });
   /* focus the text so arrow / PageDown / space keys read on at once */
   focusQuietly(settings.mode === "page" ? $("readerPageWrap") : $("readerScroll"));
@@ -2443,14 +2469,20 @@ function closeReader(){
   if (isFullscreen()) exitFullscreen();
   var closedId = currentBook && currentBook.id;
   $("readerView").classList.remove("open");
-  document.body.style.overflow = "";
-  $("homeView").inert = false;
+  var overSearch = readerOverSearch && !$("searchView").hidden;
+  document.body.style.overflow = overSearch ? "hidden" : "";
+  $("homeView").inert = !!overSearch;
+  if (readerOverSearch){ $("searchView").inert = readerOverSearch.list; $("sDetail").inert = readerOverSearch.detail; }
+  readerOverSearch = null;
   closePanels();
   currentBook = null;
   renderHome();
   /* back on the shelf, keyboard focus lands on the book just read */
-  if (closedId) focusQuietly(document.querySelector('.spine[data-open="' + closedId + '"]'));
+  if (closedId && !overSearch) focusQuietly(document.querySelector('.spine[data-open="' + closedId + '"]'));
+  /* the shelf may have changed under the search (書架上看 / 擷取此篇 labels) */
+  if (overSearch && typeof refreshSearchView === "function") refreshSearchView();
 }
+var readerOverSearch = null;
 function chapter(){ return currentBook.chapters[curChapter]; }
 
 function renderChapter(opts){
@@ -3487,6 +3519,7 @@ function renderSearch(){
               : '<p class="s-snip muted">' + emptyReason(e) + "</p>") +
         '<div class="s-actions"><a class="s-link" href="' + detail + '" data-open="' + esc(e.tid) + '">簡介與試讀</a>' +
         '<a class="s-link" href="' + esc(e.url) + '" target="_blank" rel="noopener">EYNY 原文 ↗</a>' +
+        shelfButton(e.tid, "s-link") +
         (snip ? "" : '<button class="s-link" type="button" data-retry="' + esc(e.tid) + '">重新擷取</button>') + "</div>" +
         "</article>";
     }).join("");
@@ -3538,16 +3571,38 @@ function renderNotice(f, all, terms){
     (f.f === "e" ? "" : '<button class="s-link" type="button" data-act="only">只看這些</button>') +
     '<button class="s-link" type="button" data-act="retry">全部重新擷取（' + Math.min(n, RECRAWL_MAX) + " 篇）</button>";
 }
+/* both 重新擷取 and 擷取此篇 run in the userscript on EYNY */
+function needUserscript(min, what){
+  if (userscriptVersion && versionAtLeast(userscriptVersion, min)) return false;
+  confirmModal(userscriptVersion ? "擷取腳本要更新" : "要先裝擷取腳本",
+    what + "要靠擷取腳本在 EYNY 用你的登入去抓。" +
+    (userscriptVersion ? "你現在是 v" + userscriptVersion + "，需要 " + min.replace(/\.0$/, "") + " 版以上。" : "這個瀏覽器沒偵測到擷取腳本。") +
+    "請回書架，在「擷取腳本」分頁按「安裝擷取腳本」（iPhone 要重新安裝一次），再回來按一次。", "知道了", true);
+  return true;
+}
+/* post a job to the userscript; it answers within a moment, then opens EYNY */
+function sendJob(type, ackType, job, okMsg, min){
+  var answered = false;
+  function onAck(ev){
+    var d = ev.data;
+    if (ev.origin !== location.origin || !d || d.type !== ackType || String(d.jobId) !== job.jobId) return;
+    answered = true;
+    window.removeEventListener("message", onAck);
+    if (d.error) confirmModal("沒辦法開始", "擷取腳本收不下這個工作（" + d.error + "）。重新整理這頁再試一次。", "知道了", true);
+    else toast(okMsg);
+  }
+  window.addEventListener("message", onAck);
+  window.postMessage({ type: type, job: job }, location.origin);
+  setTimeout(function(){
+    if (answered) return;
+    window.removeEventListener("message", onAck);
+    confirmModal("擷取腳本沒有回應", "請確認擷取腳本是 " + min + " 版以上而且有啟用，重新整理這頁再按一次。", "知道了", true);
+  }, 3000);
+}
 function startRecrawl(list){
   list = list.filter(function(e){ return e && isHttp(e.url); });
   if (!list.length) return;
-  if (!userscriptVersion || !versionAtLeast(userscriptVersion, "1.3.0")){
-    confirmModal(userscriptVersion ? "擷取腳本要更新" : "要先裝擷取腳本",
-      "重新擷取要靠擷取腳本在 EYNY 用你的登入去抓。" +
-      (userscriptVersion ? "你現在是 v" + userscriptVersion + "，需要 1.3 版以上。" : "這個瀏覽器沒偵測到擷取腳本。") +
-      "請回書架，在「擷取腳本」分頁按「安裝擷取腳本」（iPhone 要重新安裝一次），再回來按一次。", "知道了", true);
-    return;
-  }
+  if (needUserscript("1.3.0", "重新擷取")) return;
   var batch = list.slice(0, RECRAWL_MAX);
   var mins = Math.max(1, Math.round(batch.length * 1.5 / 60));
   var body = batch.length === 1
@@ -3559,23 +3614,54 @@ function startRecrawl(list){
     if (!yes) return;
     var job = { jobId: String(Date.now()), back: location.hash,
                 items: batch.map(function(e){ return { tid: e.tid, url: e.url, title: e.title }; }) };
-    var answered = false;
-    function onAck(ev){
-      var d = ev.data;
-      if (ev.origin !== location.origin || !d || d.type !== "eyny-userscript-recrawl-ack" || String(d.jobId) !== job.jobId) return;
-      answered = true;
-      window.removeEventListener("message", onAck);
-      if (d.error) confirmModal("沒辦法開始", "擷取腳本存不了這份清單（" + d.error + "）。重新整理這頁再試一次。", "知道了", true);
-      else toast("正在前往 EYNY 重新擷取…");
-    }
-    window.addEventListener("message", onAck);
-    window.postMessage({ type: "eyny-reader-recrawl", job: job }, location.origin);
-    setTimeout(function(){
-      if (answered) return;
-      window.removeEventListener("message", onAck);
-      confirmModal("擷取腳本沒有回應", "請確認擷取腳本是 1.3 版以上而且有啟用，重新整理這頁再按一次。", "知道了", true);
-    }, 3000);
+    sendJob("eyny-reader-recrawl", "eyny-userscript-recrawl-ack", job, "正在前往 EYNY 重新擷取…", "1.3");
   });
+}
+
+/* ---- 擷取此篇: the whole thread onto the shelf ----
+   The userscript (1.5+) opens the thread on EYNY and extracts it as if
+   擷取小說 had been pressed there, with the user's login; the book
+   comes back as a normal import and opens. A thread already on the
+   shelf offers to open it instead (書架上看). */
+function shelfBookFor(tid){
+  tid = String(tid || "");
+  if (!tid) return null;
+  return books.find(function(b){ return eynyTid(b.sourceUrl) === tid; }) || null;
+}
+function openShelfBook(tid){
+  var b = shelfBookFor(tid);
+  if (b) openReader(b.id);
+}
+function startExtract(tid){
+  var e = searchIndex.entries[tid];
+  if (!e || !isHttp(e.url)) return;
+  if (needUserscript("1.5.0", "擷取此篇")) return;
+  var have = shelfBookFor(tid);
+  var ask = have
+    ? confirmModal("書架上已經有這本", "《" + have.title + "》已經在書架上。重新擷取會跳到 EYNY 再抓一次整篇，用新的內容取代，閱讀進度留在同一章。",
+        "重新擷取", false, "打開書架上的")
+    : confirmModal("擷取此篇到書架？", "會跳到 EYNY 打開「" + e.title + "」，用你在那邊的登入從第一頁抓到最後一頁，" +
+        "抓完自動放上書架並打開。請先確認 EYNY 是登入狀態。", "開始");
+  ask.then(function(r){
+    if (r === "alt"){ openReader(have.id); return; }
+    if (r !== true) return;
+    sendJob("eyny-reader-extract", "eyny-userscript-extract-ack",
+      { jobId: String(Date.now()), tid: e.tid, url: e.url, title: e.title }, "正在前往 EYNY 擷取…", "1.5");
+  });
+}
+function refreshSearchView(){
+  if ($("searchView").hidden) return;
+  renderSearch();
+  if (detailTid && searchIndex.entries[detailTid]){
+    var top = $("sDetail").scrollTop;
+    renderDetail(searchIndex.entries[detailTid]);
+    $("sDetail").scrollTop = top;
+  }
+}
+function shelfButton(tid, cls){
+  return shelfBookFor(tid)
+    ? '<button class="' + cls + '" type="button" data-shelf="' + esc(tid) + '">📖 書架上看</button>'
+    : '<button class="' + cls + '" type="button" data-extract="' + esc(tid) + '">📖 擷取此篇</button>';
 }
 
 /* ---- detail ---- */
@@ -3586,6 +3672,12 @@ function renderDetail(e){
   var d = derive(e), terms = searchTerms(), html = [];
   html.push('<h2 class="d-title" id="sdTitle">' + highlight(e.title, terms) + "</h2>");
   html.push('<div class="s-meta">' + metaParts(e, false, terms).join("・") + "</div>");
+  var have = shelfBookFor(e.tid);
+  html.push('<div class="d-actions">' + (have
+    ? '<button class="btn small" type="button" data-shelf="' + esc(e.tid) + '">📖 打開書架上的這本</button>' +
+      '<button class="s-link" type="button" data-extract="' + esc(e.tid) + '">重新擷取到書架</button>'
+    : '<button class="btn small" type="button" data-extract="' + esc(e.tid) + '">📖 擷取此篇到書架</button>' +
+      '<span>跳到 EYNY 抓完整篇，抓完自動打開</span>') + "</div>");
   var retryBtn = '<button class="btn small" type="button" data-retry="' + esc(e.tid) + '">重新擷取這篇</button>';
   if (!d.lines.length){
     html.push('<div class="d-sec d-retry"><p>' + esc(emptyReason(e).replace(/^（|）$/g, "")) +
@@ -3598,7 +3690,7 @@ function renderDetail(e){
     else html.push('<section class="d-sec"><h3>開頭</h3><div class="d-text">' + all + "</div></section>");
     html.push(e.v === 1
       ? '<div class="d-sec d-retry"><p>這篇是舊版腳本爬的，只存了開頭 300 字。重新擷取就會補上簡介和第一章。</p>' + retryBtn + "</div>"
-      : '<p class="d-note">這裡只存了開頭約 3000 字。想看完整內容，按右上角「EYNY 原文」，在原文頁點「📖 擷取小說」就能加入書架。</p>');
+      : '<p class="d-note">這裡只存了開頭約 3000 字。' + (have ? "完整內容在書架上。" : "想看完整內容，按上面「📖 擷取此篇到書架」。") + "</p>");
   }
   html.push('<div class="d-export"><span>匯出這篇：</span>' +
     '<button class="s-link" type="button" data-export="txt" data-tid="' + esc(e.tid) + '">文字檔 TXT</button>' +
@@ -3833,9 +3925,12 @@ $("sdBack").addEventListener("click", closeDetail);
 $("sdFav").addEventListener("click", function(){ toggleFav(detailTid); });
 function retryFrom(ev){
   var b = ev.target.closest("[data-retry]");
-  if (!b) return false;
-  startRecrawl([searchIndex.entries[b.getAttribute("data-retry")]]);
-  return true;
+  if (b){ startRecrawl([searchIndex.entries[b.getAttribute("data-retry")]]); return true; }
+  b = ev.target.closest("[data-extract]");
+  if (b){ startExtract(b.getAttribute("data-extract")); return true; }
+  b = ev.target.closest("[data-shelf]");
+  if (b){ openShelfBook(b.getAttribute("data-shelf")); return true; }
+  return false;
 }
 /* ---- one thread out: a text file to read or share, or a one-thread
    backup that 匯入備份 on another device merges in ---- */
