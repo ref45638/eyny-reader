@@ -1222,9 +1222,11 @@ var isExtra = !!extraM && extraM.index <= 20;
 var isParallel = /平行宇宙篇\s*[0-9０-９]/.test(s);
 var isParen = /^[（(][一二三四五六七八九十0-9０-９]+[）)]/.test(s) && /(字數|作者)/.test(s);
 var isParenNum = /[（(][0-9０-９]{1,3}[）)]/.test(s) && s.length <= 56 && /(【|字數|[-—])/.test(s);
+/* （二） alone, or 書名（三） / 書名 (6): a part number closing the line */
+var isParenEnd = parenEndNum(s) > 0;
 var isSpecial = /^(序章|楔子|序言|尾聲|終章)([:：\s【]|$)/.test(s) && s.length <= 40;
 var isBracket = /【[^】]{2,32}】\s*$/.test(s) && /(集|篇|短篇)/.test(s);
-if (!(isEp || isExtra || isParallel || isParen || isParenNum || isSpecial || isBracket)) return null;
+if (!(isEp || isExtra || isParallel || isParen || isParenNum || isParenEnd || isSpecial || isBracket)) return null;
 var t = s.replace(/(字數|作者名稱?)\s*[:：].*$/,"").trim();
 t = t.replace(/^(主題名稱|作品名稱)\s*[:：]\s*/,"");
 /* drop the repeated book-title prefix: 書名 第20集【…】 -> 第20集【…】,
@@ -1232,17 +1234,37 @@ t = t.replace(/^(主題名稱|作品名稱)\s*[:：]\s*/,"");
 var m = t.match(/(番外|翻外|平行宇宙篇)/);
 if (m && m.index > 0) t = t.slice(m.index);
 else {
-var e = t.match(EP_RE) || t.match(/[（(][0-9０-９]{1,3}[）)]/);
+var e = t.match(EP_RE) || t.match(/[（(][0-9０-９]{1,3}[）)]/) ||
+  (isParenEnd ? t.match(/[（(]\s*[0-9０-９零〇一二三四五六七八九十百兩]{1,4}\s*[）)]\s*$/) : null);
 if (e && e.index > 6) t = t.slice(e.index);
 }
 t = t.replace(/\s+/g," ").trim();
 return t.length >= 2 ? t : null;
+}
+/* 3 for （三）, 書名（三）, 書名 (3); 0 otherwise. Real threads mark parts
+   this way inside one long post (到朋友家…（三） deep in floor 1). */
+function parenEndNum(line){
+var s = String(line || "").replace(/\s+/g, " ").trim();
+var m = s.match(/^([^。！？；，,「」]{0,40}?)\s*[（(]\s*([0-9０-９零〇一二三四五六七八九十百兩]{1,4})\s*[）)]$/);
+if (!m) return 0;
+var n = m[2].replace(/[０-９]/g, function(c){ return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); });
+n = /^[0-9]+$/.test(n) ? parseInt(n, 10) : cnToNum(n);
+return n > 0 && n <= 999 ? n : 0;
 }
 function isMetaLine(s){
 return /^(主題名稱|作品名稱|作者名稱?|字數|伊莉首發|依莉首發|首發日期|發行日期|微修改|微更新紀錄|桃紅色字體)/.test(s)
 || /^(作者|字數)\s*[:：]/.test(s)
 || /^春滿[^:：]{0,8}(首發|改版)/.test(s)
 || /^補充內容\s*(\[|\(|（)/.test(s);
+}
+function distinctChars(lines){
+var seen = {}, n = 0;
+lines.forEach(function(l){
+for (var i = 0; i < l.length && n < 15; i++){
+if (!seen[l.charAt(i)]){ seen[l.charAt(i)] = 1; n++; }
+}
+});
+return n;
 }
 function linesChars(lines){
 var n = 0;
@@ -1275,14 +1297,26 @@ start = headIdx + 1;
 }
 var sinceSplit = linesChars(segLines);
 var seenBody = false;
+/* A post that opens with （一） / 書名（一） holds numbered parts: a deeper
+   line splits when it carries the next number, so an index list, a
+   stray (2) or sections inside a 第3集 post do not split. */
+var lastPart = headIdx >= 0 ? parenEndNum(lines[headIdx]) : 0;
+var partAt = -1;
 for (var k = start; k < lines.length; k++){
 var line = lines[k];
 /* meta / duplicate heading lines right after the heading,
    before the body starts */
 if (!seenBody && headIdx >= 0 && k - headIdx <= 8 && (isMetaLine(line) || headingTitle(line))) continue;
+/* 書名（三） then （三） again on the next line */
+if (partAt >= 0 && k - partAt <= 3 && parenEndNum(line) === lastPart) continue;
 if (line.length > 200) seenBody = true;
 var deep = null;
-if (sinceSplit >= 2500){
+var part = lastPart && sinceSplit >= 800 ? parenEndNum(line) : 0;
+if (part && part === lastPart + 1 && headingTitle(line)){
+deep = headingTitle(line);
+lastPart = part;
+partAt = k;
+} else if (sinceSplit >= 2500){
 var dt = headingTitle(line);
 if (dt && single) deep = dt;
 else if (dt){
@@ -1452,7 +1486,11 @@ var limit = Math.min(15, lines.length);
 for (var i = 0; i < limit; i++){
 if (headingTitle(lines[i])){ head = lines[i]; break; }
 }
-var quoteHead = /^\S{1,30}\s+發表於/.test(lines[0]);
+/* 某人 發表於 … / 原帖由 某人 於 … 發表: a reply quoting a floor, often
+   the story's own part heading with it */
+var quoteHead = lines.slice(0, 3).some(function(l){
+return /^\S{1,30}\s+發表於/.test(l) || /^原帖由\s*\S{1,30}\s*於.{0,30}發表/.test(l);
+});
 var story = single || chars >= 1500 || !!head;
 if (quoteHead && chars < 1500) story = false;
 return { lines: lines, chars: chars, story: story };
@@ -1465,7 +1503,14 @@ if (info.story) storyChars += info.chars;
 /* A novel whose chapters are all short posts: the note filter
    would gut the book, so every post stands as its own chapter. */
 var shortChapterMode = !single && totalChars > 0 && storyChars < totalChars * 0.6;
-if (shortChapterMode) infos.forEach(function(info){ info.story = true; });
+/* ...but a reader's 頭香/謝謝分享 is never a chapter: when the extractor
+   could not tell the author apart, every floor arrives and the short
+   ones used to become hundreds of chapters. They go to the appendix. */
+if (shortChapterMode) infos.forEach(function(info){ info.story = info.story || info.chars >= 200; });
+/* 推推推推… / ～～～ floods: long but no prose */
+infos.forEach(function(info){
+if (info.story && !single && distinctChars(info.lines) < 15) info.story = false;
+});
 
 var chapters = [];
 var notes = [];
@@ -1569,20 +1614,10 @@ postEls.forEach(function(el){
 var contentEl = el.querySelector? (el.querySelector(".t_f") || el.querySelector(".t_fsz") || el.querySelector(".message")): null;
 if (!contentEl && el.classList && el.classList.contains("t_f")) contentEl = el;
 if (!contentEl) return;
-/* a.xw1 is the author link itself in Discuz; the first .authi link
-   can be an empty avatar link, which used to blank the author and
-   get the post filtered out as "not the OP" */
-var author = "";
-if (el.querySelectorAll){
-var links = el.querySelectorAll("a.xw1,.authi a,.pls a[href*='space-uid']");
-for (var li = 0; li < links.length; li++){
-var name = links[li].textContent.trim();
-if (name){ author = name; break; }
-}
-}
+var who = el.querySelectorAll ? postAuthor(el, contentEl) : { key: "", name: "" };
 var text = nodeToText(contentEl);
 if (text.replace(/\s/g,"").length < 10) return;
-posts.push({ author: author, text: text});
+posts.push({ author: who.key, name: who.name, text: text});
 });
 /* The OP is whoever wrote the most text, not whoever happens to be
    first on the page the user started from. Keep every OP post,
@@ -1604,13 +1639,42 @@ return true;
 });
 var allText = chosen.map(function(p){ return p.text;}).join("\n");
 var nextEl = doc.querySelector(".pg a.nxt, a.nxt,.pgs a.nxt");
+var opName = "";
+chosen.some(function(p){ opName = p.name || ""; return !!opName; });
 return {
 title: title,
-author: op,
+author: opName,
 posts: chosen.map(function(p){ return p.text;}),
 loginRequired: LOGIN_HINT_RE.test(allText) && allText.replace(/\s/g,"").length < 600,
 nextUrl: nextEl? nextEl.getAttribute("href"): null
 };
+}
+/* Who wrote a post. Discuz links the poster's name to space-uid-N (or
+   home.php?mod=space&uid=N) and puts 只看該作者 (…&authorid=N) on every
+   post, so the member id is the key. Link texts such as 只看該作者 are
+   never names: taking one made every floor "the same author" and pulled
+   all the replies into the book. Links inside the post body (quotes,
+   mentions) are skipped. */
+var AUTHOR_NOISE = /^(只看該作者|只看大圖|倒序瀏覽|閱讀模式|電梯直達|發消息|加好友|打招呼|回覆|引用|評分|舉報|收藏|分享|樓主|沙發|板凳|地板|使用道具|\d+\s*#)$/;
+function postAuthor(el, content){
+var as = el.getElementsByTagName("a"), id = "", name = "", url = "", i, h, t, m;
+for (i = 0; i < as.length; i++){
+if (content && content.contains(as[i])) continue;
+h = as[i].getAttribute("href") || "";
+t = (as[i].textContent || "").replace(/\s+/g, " ").trim();
+m = h.match(/space-uid-(\d+)/) || (/[?&]mod=space(&|$)/.test(h) ? h.match(/[?&]uid=(\d+)/) : null);
+if (m){ if (!id) id = m[1]; if (!name && t && !AUTHOR_NOISE.test(t)) name = t; continue; }
+m = h.match(/[?&]authorid=(\d+)/);
+if (m){ if (!id) id = m[1]; if (!url) url = h; }
+}
+if (!name){
+var c = el.querySelectorAll(".xw1, .authi a");
+for (i = 0; i < c.length; i++){
+t = c[i].textContent.trim();
+if (t && !AUTHOR_NOISE.test(t)){ name = t; break; }
+}
+}
+return { key: id ? "uid:" + id : name, name: name, authorUrl: url };
 }
 function makeBook(data){
 var chapters = splitChapters(data.posts || []);
@@ -1904,7 +1968,8 @@ function onUserscriptHello(version){
   var v = String(version || "").replace(/[^0-9.]/g, "");
   userscriptVersion = v || "0";
   setStatus("usStatus", "✓ 已安裝擷取腳本" + (v ? " v" + v : "") + "。文章頁點右下角「📖 擷取小說」，版面列表頁點「🔍 爬這個版」。" +
-    (versionAtLeast(v, "1.3.0") ? "" : "有新版 1.3：按下面「安裝擷取腳本」再裝一次，就能用爬文搜尋的「重新擷取」。"), "ok");
+    (versionAtLeast(v, "1.4.0") ? "" : "有新版 1.4：按下面「安裝擷取腳本」再裝一次。新版只抓樓主的樓層，不會把留言抓進書裡，" +
+      (versionAtLeast(v, "1.3.0") ? "" : "也能用爬文搜尋的「重新擷取」，") + "長串也不會只抓到前 200 頁。"), "ok");
   /* tell it which crawled threads are already stored (crawl search script) */
   if (typeof onSearchHello === "function") onSearchHello();
 }
@@ -2031,18 +2096,24 @@ var content=null;
 if(el.getElementsByClassName)content=el.getElementsByClassName('t_f')[0]||el.getElementsByClassName('t_fsz')[0]||el.getElementsByClassName('message')[0];
 if(!content&&el.className&&String(el.className).indexOf('t_f')>=0)content=el;
 if(!content)return;
-var author='';
-if(el.getElementsByClassName){
-var xw=el.getElementsByClassName('xw1'),xi;
-for(xi=0;xi<xw.length;xi++){if(xw[xi].textContent.trim()){author=xw[xi].textContent.trim();break}}
-if(!author){
-var authBox=el.getElementsByClassName('authi')[0];
-if(authBox){var as=authBox.getElementsByTagName('a'),ai;for(ai=0;ai<as.length;ai++){if(as[ai].textContent.trim()){author=as[ai].textContent.trim();break}}}
+/* the poster's member id (space-uid-N, mod=space&uid=N or the
+   只看該作者 link's authorid=N) is the key; 只看該作者 is no name */
+var NOISE=/^(只看該作者|只看大圖|倒序瀏覽|閱讀模式|電梯直達|發消息|回覆|引用|評分|舉報|樓主|沙發|板凳|地板)$/;
+var uid='',name='',as=el.getElementsByTagName('a'),ai,h,t,m;
+for(ai=0;ai<as.length;ai++){
+if(content.contains(as[ai]))continue;
+h=as[ai].getAttribute('href')||'';t=(as[ai].textContent||'').replace(/\s+/g,' ').trim();
+m=h.match(/space-uid-(\d+)/)||T(/mod=space/.test(h),h.match(/\buid=(\d+)/),null);
+if(m){if(!uid)uid=m[1];if(!name&&t&&!NOISE.test(t))name=t;continue}
+m=h.match(/authorid=(\d+)/);if(m&&!uid)uid=m[1];
 }
+if(!name){
+var xw=el.getElementsByClassName('xw1'),xi;
+for(xi=0;xi<xw.length;xi++){t=xw[xi].textContent.trim();if(t&&!NOISE.test(t)){name=t;break}}
 }
 var text=nodeText(content);
 if(text.replace(/\s/g,'').length<10)return;
-posts.push({author:author,text:text});
+posts.push({author:T(uid,'uid:'+uid,name),name:name,text:text});
 });
 var nextUrl=null,links=doc.getElementsByTagName('a');
 for(i=0;i<links.length;i++){
@@ -2163,6 +2234,7 @@ if(!chosen.length)chosen=allPosts;
 var seenText={},dedup=[];
 chosen.forEach(function(p){if(seenText[p.text])return;seenText[p.text]=1;dedup.push(p)});
 chosen=dedup;
+var opName='';chosen.some(function(p){opName=p.name||'';return !!opName});
 var texts=chosen.map(function(p){return p.text});
 var joined=texts.join('\n');
 if(cancelled&&!texts.length){closeOverlay();return}
@@ -2172,7 +2244,7 @@ return;
 }
 var note=res.partial;
 if(!note&&cancelled)note='已停止翻頁，先匯入抓到的部分。';
-finish({type:'eyny-reader-import',version:1,title:res.title||document.title,author:op,sourceUrl:threadUrl,posts:texts,note:note});
+finish({type:'eyny-reader-import',version:1,title:res.title||document.title,author:opName,sourceUrl:threadUrl,posts:texts,note:note});
 }).catch(function(err){
 failOverlay('擷取中斷了（'+((err&&err.message)||'網路錯誤')+'）。請重新整理頁面後再執行一次書籤。');
 });

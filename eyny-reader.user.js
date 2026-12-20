@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         EYNY 小說擷取
 // @namespace    https://ref45638.github.io/eyny-reader/
-// @version      1.3.0
+// @version      1.4.0
 // @description  EYNY 文章頁加「擷取小說」按鈕，自動翻頁抓樓主正文送上閱讀器書架；版面列表頁加「爬這個版」，抓各篇開頭（簡介、第一章）或只抓標題到閱讀器的爬文搜尋，被登出會自動停下，沒抓到的可在閱讀器「重新擷取」。
 // @match        *://*.eyny.com/*
 // @match        https://ref45638.github.io/eyny-reader/*
@@ -30,7 +30,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "1.3.0";
+  var VERSION = "1.4.0";
   var DEFAULT_READER_URL = "https://ref45638.github.io/eyny-reader/";
   var KEY_PENDING = "pendingImport";   /* a book for the shelf */
   var KEY_CRAWL = "pendingCrawl";      /* crawl and 重新擷取 results for the search view */
@@ -255,6 +255,32 @@
     for (i = 0; i < list.length; i++) list[i].appendChild(document.createTextNode("\n"));
     return clone.textContent || "";
   }
+  /* Who wrote a post. Discuz links the poster's name to space-uid-N (or
+     home.php?mod=space&uid=N) and puts 只看該作者 (…&authorid=N) on every
+     post, so the member id is the key. Link texts such as 只看該作者 are
+     never names: taking one made every floor "the same author" and
+     pulled all the replies into the book. Links in the body are skipped. */
+  var AUTHOR_NOISE = /^(只看該作者|只看大圖|倒序瀏覽|閱讀模式|電梯直達|發消息|加好友|打招呼|回覆|引用|評分|舉報|收藏|分享|樓主|沙發|板凳|地板|使用道具|\d+\s*#)$/;
+  function postAuthor(el, content) {
+    var as = el.getElementsByTagName("a"), id = "", name = "", url = "", i, h, t, m;
+    for (i = 0; i < as.length; i++) {
+      if (content && content.contains(as[i])) continue;
+      h = as[i].getAttribute("href") || "";
+      t = (as[i].textContent || "").replace(/\s+/g, " ").trim();
+      m = h.match(/space-uid-(\d+)/) || (/[?&]mod=space(&|$)/.test(h) ? h.match(/[?&]uid=(\d+)/) : null);
+      if (m) { if (!id) id = m[1]; if (!name && t && !AUTHOR_NOISE.test(t)) name = t; continue; }
+      m = h.match(/[?&]authorid=(\d+)/);
+      if (m) { if (!id) id = m[1]; if (!url) url = h; }
+    }
+    if (!name) {
+      var c = el.querySelectorAll(".xw1, .authi a");
+      for (i = 0; i < c.length; i++) {
+        t = c[i].textContent.trim();
+        if (t && !AUTHOR_NOISE.test(t)) { name = t; break; }
+      }
+    }
+    return { key: id ? "uid:" + id : name, name: name, authorUrl: url };
+  }
   function parseDoc(doc) {
     var titleEl = doc.getElementById("thread_subject") || doc.querySelector("h1");
     var title = titleEl ? titleEl.textContent.replace(/\s+/g, " ").trim() : "";
@@ -279,13 +305,10 @@
     els.forEach(function (el) {
       var content = el.querySelector(".t_f, .t_fsz, .message") || (el.classList.contains("t_f") ? el : null);
       if (!content) return;
-      var author = "", cands = el.querySelectorAll(".xw1, .authi a"), k;
-      for (k = 0; k < cands.length; k++) {
-        if (cands[k].textContent.trim()) { author = cands[k].textContent.trim(); break; }
-      }
+      var who = postAuthor(el, content);
       var text = nodeText(content);
       if (text.replace(/\s/g, "").length < 10) return;
-      posts.push({ author: author, text: text });
+      posts.push({ author: who.key, name: who.name, authorUrl: who.authorUrl, text: text });
     });
     var next = doc.querySelector(".pg a.nxt, a.nxt");
     return { title: title, posts: posts, nextUrl: next ? next.getAttribute("href") : null };
@@ -310,13 +333,31 @@
     if (firstUrl !== threadUrl) {
       try { doc = await fetchDoc(firstUrl); url = firstUrl; } catch (e) { doc = document; }
     }
+    /* Discuz's 只看該作者 view lists the thread starter's floors alone: a
+       few pages instead of hundreds (a 2700-reply thread ran past the
+       200-page limit before the author's last floors), and no replies
+       to sort out. Used when page 1 links it and it answers with that
+       author's floors only; otherwise every page is read. */
+    var head = parseDoc(doc), mode = "";
+    title = head.title;
+    var op = head.posts[0];
+    if (op && /^uid:/.test(op.author) && op.authorUrl) {
+      try {
+        var aUrl = new URL(op.authorUrl, url).href;
+        var adoc = await fetchDoc(aUrl);
+        var ap = parseDoc(adoc).posts;
+        if (ap.length && ap.every(function (p) { return p.author === op.author; })) {
+          doc = adoc; url = aUrl; mode = "（只看樓主）";
+        }
+      } catch (e) { /* read every page instead */ }
+    }
     seen[url] = true;
     while (true) {
       var data = parseDoc(doc);
       if (!title) title = data.title;
       all = all.concat(data.posts);
       page++;
-      setStatus("已抓第 " + page + " 頁（共 " + all.length + " 樓）" + (data.nextUrl ? "，繼續翻頁中…" : "，整理中…"));
+      setStatus("已抓第 " + page + " 頁" + mode + "（共 " + all.length + " 樓）" + (data.nextUrl ? "，繼續翻頁中…" : "，整理中…"));
       if (cancelled || !data.nextUrl || page >= 200) break;
       var next = new URL(data.nextUrl, url).href;
       if (seen[next]) break;
@@ -351,6 +392,8 @@
       });
       var chosen = op ? res.posts.filter(function (p) { return p.author === op; }) : res.posts;
       if (!chosen.length) chosen = res.posts;
+      var opName = "";
+      chosen.some(function (p) { opName = p.name || ""; return !!opName; });
       var seenText = {}, texts = [];
       chosen.forEach(function (p) { if (!seenText[p.text]) { seenText[p.text] = 1; texts.push(p.text); } });
       var joined = texts.join("\n").replace(/\s/g, "");
@@ -362,7 +405,7 @@
       var note = res.partial || (cancelled ? "已停止翻頁，先匯入抓到的部分。" : "");
       await handOff({
         type: "eyny-reader-import", version: 1, importId: Date.now(),
-        title: res.title || document.title, author: op, sourceUrl: threadUrl,
+        title: res.title || document.title, author: opName, sourceUrl: threadUrl,
         posts: texts, note: note
       }, KEY_PENDING, "擷取完成（共 " + texts.length + " 樓），正在送到閱讀器…");
     } catch (err) {
